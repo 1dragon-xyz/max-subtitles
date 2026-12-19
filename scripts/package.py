@@ -34,6 +34,8 @@ def build_package():
     # Required files and directories to include in extension package
     includes = ['manifest.json', 'icons', 'src', 'LICENSE', 'PRIVACY.md']
     excluded_extensions = ['.DS_Store', '.git', '.tmp', '.log']
+    # Files that must never ship in the extension package (test/dev/publish tooling)
+    excluded_paths = ['src/shared/e2e-credentials.js', 'src/shared/cws-api-v2.js']
 
     total_files = 0
     with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zip_file:
@@ -49,6 +51,8 @@ def build_package():
                             continue
                         file_path = os.path.join(root, file)
                         arcname = os.path.relpath(file_path, root_dir)
+                        if arcname in excluded_paths:
+                            continue
                         zip_file.write(file_path, arcname=arcname)
                         total_files += 1
 

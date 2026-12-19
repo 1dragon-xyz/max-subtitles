@@ -63,7 +63,7 @@ body {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-sm);
-  box-shadow: 0 2px 8px rgba(0, 43, 231, 0.4);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); /* audit: neutral elevation, no colored glow */
 }
 
 .logo-title h1 {
@@ -73,7 +73,7 @@ body {
 }
 
 .badge {
-  font-size: 9px;
+  font-size: 10px; /* audit: 10px smallprint floor (was 9px) */
   font-weight: 700;
   background-color: rgba(59, 130, 246, 0.2);
   color: #60a5fa;
@@ -95,7 +95,7 @@ body {
   height: 8px;
   border-radius: 50%;
   background-color: var(--success-color);
-  box-shadow: 0 0 6px var(--success-color);
+  box-shadow: none; /* audit: no glow; solid dot carries the state */
 }
 
 .status-indicator.disabled .status-dot {
@@ -219,7 +219,7 @@ input:checked + .slider:before {
 .value-display {
   font-size: 12px;
   font-weight: 700;
-  color: var(--accent-color);
+  color: #93c5fd; /* audit: AA contrast on tinted bg (was #3b82f6, 3.8:1) */
   background-color: rgba(59, 130, 246, 0.15);
   padding: 2px 8px;
   border-radius: 12px;
@@ -277,7 +277,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 .preset-btn.active {
-  background: var(--accent-color);
+  background: var(--accent-hover); /* audit: #2563eb gives white text ~5.8:1 */
   color: #ffffff;
   border-color: var(--accent-color);
 }
@@ -294,9 +294,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 .preview-tag {
-  font-size: 10px;
+  font-size: 11px; /* audit: 11px functional floor */
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--text-secondary); /* audit: was --text-muted, 3.6:1 */
   font-weight: 700;
   letter-spacing: 0.05em;
 }
@@ -327,7 +327,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .footer {
   text-align: center;
   font-size: 11px;
-  color: var(--text-muted);
+  color: var(--text-secondary); /* audit: was --text-muted, 4.0:1 */
   border-top: 1px solid var(--border-color);
   padding-top: 10px;
 }

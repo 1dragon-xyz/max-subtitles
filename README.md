@@ -28,7 +28,7 @@ A lightweight, high-performance, open-source Chrome Extension (Manifest V3) that
 
 1. Clone or download this repository:
    ```bash
-   git clone https://github.com/<your-username>/max-subtitles.git
+   git clone https://github.com/1dragon-xyz/max-subtitles.git
    cd max-subtitles
    ```
 2. Open Google Chrome and navigate to:

@@ -35,26 +35,24 @@ def draw_gradient_rect(draw, bbox, start_color, end_color):
         b = int(start_color[2] + (end_color[2] - start_color[2]) * ratio)
         draw.line([(x0, y0 + y), (x1, y0 + y)], fill=(r, g, b))
 
+def load_brand_icon(size):
+    icon_path = os.path.join(ROOT_DIR, 'icons', 'icon128.png')
+    icon = Image.open(icon_path).convert('RGBA')
+    return icon.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def paste_brand_icon(canvas, xy, size):
+    icon = load_brand_icon(size)
+    canvas.paste(icon, xy, icon)
+
+
 # -------------------------------------------------------------
-# 1. Store Icon (128x128 PNG)
+# 1. Store Icon (128x128 PNG, preserves verified RGBA icons/icon128.png)
 # -------------------------------------------------------------
 def make_store_icon():
-    img = Image.new('RGB', (128, 128), (14, 17, 23))
-    draw = ImageDraw.Draw(img)
-
-    # Rounded gradient icon badge
-    draw.rounded_rectangle([10, 10, 118, 118], radius=24, fill=(30, 38, 56), outline=(99, 102, 241), width=2)
-    draw.rounded_rectangle([18, 18, 110, 110], radius=18, fill=(18, 22, 34))
-
-    # Subtitle bars visual
-    draw.rounded_rectangle([32, 42, 96, 52], radius=4, fill=(99, 102, 241))
-    draw.rounded_rectangle([40, 58, 88, 68], radius=4, fill=(244, 244, 245))
-    draw.rounded_rectangle([34, 74, 94, 84], radius=4, fill=(165, 180, 252))
-
     path = os.path.join(OUT_DIR, 'store-icon-128.png')
-    img.save(path, 'PNG')
-    # Also copy to icons/icon128.png
-    img.save(os.path.join(ROOT_DIR, 'icons', 'icon128.png'), 'PNG')
+    icon = load_brand_icon(128)
+    icon.save(path, 'PNG')
     print(f"Generated: {path}")
 
 # -------------------------------------------------------------
@@ -129,7 +127,7 @@ def make_screenshot_popup():
     title_font = get_font(FONT_BOLD, 30)
     sub_font = get_font(FONT_REGULAR, 18)
     draw.text((60, 24), "Max Subtitles", font=title_font, fill=(255, 255, 255))
-    draw.text((290, 32), "•  Instant Controls & Font Scaling", font=sub_font, fill=(165, 180, 252))
+    draw.text((314, 32), "•  Instant Controls & Font Scaling", font=sub_font, fill=(165, 180, 252))
 
     # Background ambient display
     draw.rounded_rectangle([60, 120, 720, 720], radius=16, fill=(18, 22, 34), outline=(55, 65, 81), width=1)
@@ -150,25 +148,26 @@ def make_screenshot_popup():
     px, py, pw, ph = 780, 140, 420, 560
     draw.rounded_rectangle([px, py, px + pw, py + ph], radius=16, fill=(24, 28, 42), outline=(99, 102, 241), width=2)
 
-    # Popup Header
-    draw.rounded_rectangle([px + 20, py + 20, px + 64, py + 64], radius=10, fill=(99, 102, 241))
-    draw.text((px + 34, py + 28), "S", font=get_font(FONT_BOLD, 26), fill=(255, 255, 255))
-    draw.text((px + 80, py + 24), "Max Subtitles", font=get_font(FONT_BOLD, 20), fill=(255, 255, 255))
-    draw.rounded_rectangle([px + 80, py + 50, px + 155, py + 68], radius=4, fill=(55, 65, 81))
-    draw.text((px + 86, py + 52), "HBO MAX", font=get_font(FONT_BOLD, 11), fill=(165, 180, 252))
+    # Popup Header (uses verified RGBA brand icon + updated AA popup.css palette)
+    paste_brand_icon(img, (px + 20, py + 20), 44)
+    draw.text((px + 80, py + 24), "Max Subtitles", font=get_font(FONT_BOLD, 20), fill=(248, 250, 252))
+    draw.rounded_rectangle([px + 80, py + 50, px + 155, py + 68], radius=4, fill=(30, 41, 59))
+    draw.text((px + 86, py + 53), "HBO MAX", font=get_font(FONT_BOLD, 10), fill=(96, 165, 250))
 
     # Toggle row
-    draw.rounded_rectangle([px + 20, py + 95, px + pw - 20, py + 165], radius=10, fill=(30, 36, 54))
-    draw.text((px + 36, py + 112), "Subtitles Enabled", font=get_font(FONT_BOLD, 16), fill=(255, 255, 255))
-    draw.text((px + 36, py + 136), "Auto-hook and translate cues", font=get_font(FONT_REGULAR, 13), fill=(156, 163, 175))
+    draw.rounded_rectangle([px + 20, py + 95, px + pw - 20, py + 165], radius=10, fill=(26, 28, 38), outline=(55, 65, 81), width=1)
+    draw.text((px + 36, py + 112), "Subtitles Enabled", font=get_font(FONT_BOLD, 16), fill=(248, 250, 252))
+    draw.text((px + 36, py + 136), "Auto-hook and translate cues", font=get_font(FONT_REGULAR, 13), fill=(148, 163, 184))
     # Active switch
-    draw.rounded_rectangle([px + pw - 75, py + 118, px + pw - 35, py + 142], radius=12, fill=(99, 102, 241))
+    draw.rounded_rectangle([px + pw - 75, py + 118, px + pw - 35, py + 142], radius=12, fill=(37, 99, 235))
     draw.ellipse([px + pw - 53, py + 120, px + pw - 37, py + 140], fill=(255, 255, 255))
 
     # Font size slider section
-    draw.text((px + 24, py + 190), "Font Size: 24px", font=get_font(FONT_BOLD, 16), fill=(255, 255, 255))
+    draw.text((px + 24, py + 190), "Font Size", font=get_font(FONT_BOLD, 16), fill=(248, 250, 252))
+    draw.rounded_rectangle([px + pw - 88, py + 188, px + pw - 24, py + 212], radius=12, fill=(30, 41, 59))
+    draw.text((px + pw - 74, py + 192), "24px", font=get_font(FONT_BOLD, 13), fill=(147, 197, 253))
     draw.rounded_rectangle([px + 24, py + 225, px + pw - 24, py + 233], radius=4, fill=(55, 65, 81))
-    draw.rounded_rectangle([px + 24, py + 225, px + 210, py + 233], radius=4, fill=(99, 102, 241))
+    draw.rounded_rectangle([px + 24, py + 225, px + 210, py + 233], radius=4, fill=(37, 99, 235))
     draw.ellipse([px + 202, py + 221, px + 218, py + 237], fill=(255, 255, 255))
 
     # Presets
@@ -176,17 +175,18 @@ def make_screenshot_popup():
     bx = px + 24
     for name, sz in presets:
         is_active = (sz == 24)
-        bg = (99, 102, 241) if is_active else (38, 45, 66)
-        fg = (255, 255, 255) if is_active else (209, 213, 219)
+        bg = (37, 99, 235) if is_active else (36, 39, 56)
+        fg = (255, 255, 255) if is_active else (203, 213, 225)
         draw.rounded_rectangle([bx, py + 260, bx + 84, py + 296], radius=6, fill=bg)
         draw.text((bx + 16, py + 270), name, font=get_font(FONT_BOLD if is_active else FONT_REGULAR, 13), fill=fg)
         bx += 94
 
     # Preview Card
-    draw.rounded_rectangle([px + 20, py + 325, px + pw - 20, py + 480], radius=10, fill=(18, 20, 30))
-    draw.text((px + 34, py + 340), "PREVIEW", font=get_font(FONT_BOLD, 12), fill=(156, 163, 175))
+    draw.rounded_rectangle([px + 20, py + 325, px + pw - 20, py + 480], radius=10, fill=(15, 16, 22), outline=(55, 65, 81), width=1)
+    draw.text((px + 34, py + 340), "PREVIEW", font=get_font(FONT_BOLD, 11), fill=(148, 163, 184))
     draw.rounded_rectangle([px + 36, py + 380, px + pw - 36, py + 440], radius=6, fill=(0, 0, 0), outline=(55, 65, 81), width=1)
-    draw.text((px + 54, py + 398), "Xin chào! Đây là phụ đề mẫu.", font=get_font(FONT_BOLD, 18), fill=(255, 255, 255))
+    draw.text((px + 54, py + 398), "Xin chào! Đây là phụ đề mẫu.", font=get_font(FONT_BOLD, 18), fill=(248, 250, 252))
+    draw.text((px + 130, py + 516), "Max Subtitles v1.0.0", font=get_font(FONT_REGULAR, 11), fill=(148, 163, 184))
 
     path = os.path.join(OUT_DIR, 'screenshot2-popup.png')
     img.save(path, 'PNG')
@@ -201,8 +201,7 @@ def make_small_promo():
     draw_gradient_rect(draw, [0, 0, 440, 280], (26, 32, 54), (10, 12, 20))
 
     # Icon
-    draw.rounded_rectangle([32, 36, 88, 92], radius=14, fill=(99, 102, 241))
-    draw.text((50, 48), "S", font=get_font(FONT_BOLD, 36), fill=(255, 255, 255))
+    paste_brand_icon(img, (32, 36), 56)
 
     # Badge
     draw.rounded_rectangle([104, 38, 180, 58], radius=4, fill=(45, 55, 78))
@@ -232,14 +231,13 @@ def make_marquee_promo():
     draw_gradient_rect(draw, [0, 0, 1400, 560], (30, 36, 62), (10, 12, 18))
 
     # Left Column: Branding & Feature List
-    draw.rounded_rectangle([90, 80, 164, 154], radius=18, fill=(99, 102, 241))
-    draw.text((112, 94), "S", font=get_font(FONT_BOLD, 52), fill=(255, 255, 255))
+    paste_brand_icon(img, (90, 80), 74)
 
-    draw.rounded_rectangle([184, 86, 280, 114], radius=6, fill=(45, 55, 82))
+    draw.rounded_rectangle([184, 86, 294, 114], radius=6, fill=(45, 55, 82))
     draw.text((196, 92), "HBO MAX", font=get_font(FONT_BOLD, 16), fill=(165, 180, 252))
 
     draw.text((184, 124), "Max Subtitles", font=get_font(FONT_BOLD, 42), fill=(255, 255, 255))
-    draw.text((90, 180), "Pure, customizable subtitles and live translation for movies & series", font=get_font(FONT_REGULAR, 22), fill=(209, 213, 219))
+    draw.text((90, 180), "Pure, customizable subtitles for movies & series", font=get_font(FONT_REGULAR, 21), fill=(209, 213, 219))
 
     features = [
         "✓ 1-2s Automatic Background Hook & Turn-Off",
@@ -258,7 +256,7 @@ def make_marquee_promo():
 
     # Dialogue in player card
     draw.rounded_rectangle([rx + 40, ry + 200, rx + rw - 40, ry + 265], radius=8, fill=(0, 0, 0), outline=(99, 102, 241), width=1)
-    draw.text((rx + 60, ry + 220), "Xin chào! Phụ đề luôn chuẩn và rõ nét.", font=get_font(FONT_BOLD, 22), fill=(255, 255, 255))
+    draw.text((rx + 56, ry + 221), "Xin chào! Phụ đề luôn chuẩn và rõ nét.", font=get_font(FONT_BOLD, 18), fill=(255, 255, 255))
 
     # Scrubber in player card
     draw.rounded_rectangle([rx + 40, ry + 310, rx + rw - 40, ry + 316], radius=3, fill=(75, 85, 99))
