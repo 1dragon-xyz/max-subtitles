@@ -1,0 +1,98 @@
+{
+  "extName": {
+    "message": "Max Subtitles — Sottotitoli doppi"
+  },
+  "extDescription": {
+    "message": "Sottotitoli tradotti e doppi in 16 lingue per HBO Max e Max.com. Nessun accesso, cache locale istantanea."
+  },
+  "actionTitle": {
+    "message": "Max Subtitles"
+  },
+  "statusActive": {
+    "message": "Attivo"
+  },
+  "statusPaused": {
+    "message": "In pausa"
+  },
+  "statusWaiting": {
+    "message": "Pronto su Max"
+  },
+  "toggleAria": {
+    "message": "Attiva sottotitoli"
+  },
+  "stageLabel": {
+    "message": "Anteprima cinema"
+  },
+  "stagePaused": {
+    "message": "Sottotitoli in pausa"
+  },
+  "labelLanguage": {
+    "message": "Lingua"
+  },
+  "labelMode": {
+    "message": "Modalità"
+  },
+  "modeTranslated": {
+    "message": "Tradotti"
+  },
+  "modeDual": {
+    "message": "Doppi"
+  },
+  "labelSize": {
+    "message": "Dimensione"
+  },
+  "sizeS": {
+    "message": "S"
+  },
+  "sizeM": {
+    "message": "M"
+  },
+  "sizeL": {
+    "message": "L"
+  },
+  "sizeXL": {
+    "message": "XL"
+  },
+  "labelBackdrop": {
+    "message": "Sfondo"
+  },
+  "backdropOff": {
+    "message": "No"
+  },
+  "backdropSoft": {
+    "message": "Leggero"
+  },
+  "backdropCinema": {
+    "message": "Cinema"
+  },
+  "backdropSolid": {
+    "message": "Pieno"
+  },
+  "labelLift": {
+    "message": "Altezza"
+  },
+  "liftLow": {
+    "message": "Bassa"
+  },
+  "liftMid": {
+    "message": "Media"
+  },
+  "liftHigh": {
+    "message": "Alta"
+  },
+  "hotkeyHint": {
+    "message": "Attiva/disattiva"
+  },
+  "diagCopy": {
+    "message": "Diagnostica"
+  },
+  "diagCopied": {
+    "message": "Copiato"
+  },
+  "diagTitle": {
+    "message": "Copia stato tecnico anonimo (senza titoli o dati account)"
+  },
+  "diagOpenMax": {
+    "message": "Apri Max per iniziare"
+  }
+}

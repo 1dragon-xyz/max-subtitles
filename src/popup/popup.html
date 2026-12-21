@@ -1,71 +1,137 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Max Subtitles</title>
   <link rel="stylesheet" href="popup.css">
 </head>
-<body>
-  <div class="container">
-    <header class="header">
-      <div class="logo-area">
-        <div class="logo-icon">S</div>
-        <div class="logo-title">
-          <h1>Max Subtitles</h1>
-          <span class="badge">HBO MAX</span>
-        </div>
+<body class="is-hydrating">
+  <div class="console" id="console">
+    <header class="console-header">
+      <div class="brand-lockup">
+        <svg class="brand-mark" viewBox="0 0 128 128" width="26" height="26" aria-hidden="true">
+          <rect x="4" y="4" width="120" height="120" rx="28" fill="#121622" stroke="#3b466b" stroke-width="6"/>
+          <rect x="20" y="20" width="88" height="34" rx="10" fill="#1b2236"/>
+          <rect x="22" y="66" width="84" height="16" rx="8" fill="#f4f6fb"/>
+          <rect x="34" y="90" width="60" height="14" rx="7" fill="#818cf8"/>
+        </svg>
+        <h1 class="brand-title">Max Subtitles</h1>
       </div>
-      <div class="status-indicator" id="status-indicator">
-        <span class="status-dot"></span>
-        <span class="status-text" id="status-text">Đang bật</span>
+
+      <div class="power-cluster">
+        <div class="status-readout" id="status-indicator" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="status-text" id="status-text" data-i18n="statusActive">Active</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-enabled" checked aria-label="Enable subtitles" data-i18n-aria="toggleAria">
+          <span class="switch-track">
+            <span class="switch-thumb"></span>
+          </span>
+        </label>
       </div>
     </header>
 
-    <main class="content">
-      <!-- Enable / Disable Toggle -->
-      <div class="control-row">
-        <div class="control-label">
-          <label for="toggle-enabled">Phụ đề tiếng Việt</label>
-          <span class="control-subtext">Tự động dịch và ẩn sub tiếng Anh</span>
+    <main class="console-body">
+      <!-- Signature Tactile Moment: Live 16:9 Cinema Stage Preview -->
+      <section class="stage-section" aria-label="Cinema stage preview" data-i18n-aria="stageLabel">
+        <div class="cinema-stage" id="cinema-stage">
+          <div class="stage-viewport">
+            <div class="stage-glow" aria-hidden="true"></div>
+            <div class="stage-cue-anchor" id="stage-cue-anchor">
+              <div class="stage-cue-wrap" id="preview-text">
+                <div class="max-sub-group max-sub-primary" dir="auto">
+                  <span class="max-sub-line">We have one chance to get this right.</span>
+                </div>
+              </div>
+              <div class="stage-paused-note" id="stage-paused-note" data-i18n="stagePaused" hidden>Subtitles paused</div>
+            </div>
+            <div class="stage-scrubber" aria-hidden="true">
+              <div class="stage-scrubber-fill"></div>
+            </div>
+          </div>
         </div>
-        <label class="switch">
-          <input type="checkbox" id="toggle-enabled" checked>
-          <span class="slider round"></span>
-        </label>
-      </div>
+      </section>
 
-      <!-- Font Size Adjustment -->
-      <div class="control-group">
-        <div class="control-header">
-          <label for="font-size">Cỡ chữ phụ đề</label>
-          <span class="value-display" id="font-size-value">24px</span>
+      <!-- Unboxed Hairline Control Rail -->
+      <section class="control-rail">
+        <!-- Row 1: Target Language -->
+        <div class="rail-row rail-row--inline">
+          <label class="rail-label" for="target-lang" data-i18n="labelLanguage">Target language</label>
+          <div class="select-wrap">
+            <select id="target-lang" class="lang-select" aria-label="Target language" data-i18n-aria="labelLanguage">
+              <option value="en">English</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M4.5 6.25L8 9.75L11.5 6.25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
         </div>
-        <div class="slider-wrapper">
-          <input type="range" id="font-size" min="16" max="44" value="24" step="2">
-        </div>
-        <div class="size-presets">
-          <button type="button" class="preset-btn" data-size="20">Nhỏ</button>
-          <button type="button" class="preset-btn active" data-size="24">Vừa</button>
-          <button type="button" class="preset-btn" data-size="28">Lớn</button>
-          <button type="button" class="preset-btn" data-size="36">Rất lớn</button>
-        </div>
-      </div>
 
-      <!-- Preview Box -->
-      <div class="preview-card">
-        <span class="preview-tag">Xem trước</span>
-        <div class="preview-box">
-          <div class="preview-line" id="preview-text">Xin chào! Đây là phụ đề tiếng Việt.</div>
+        <!-- Row 2: Display Mode (Translated | Dual) -->
+        <div class="rail-row rail-row--inline">
+          <span class="rail-label" id="mode-label" data-i18n="labelMode">Display mode</span>
+          <div class="segment-control" role="radiogroup" aria-labelledby="mode-label" id="mode-group" data-active="translated">
+            <span class="segment-indicator" aria-hidden="true"></span>
+            <button type="button" class="segment-btn active" role="radio" aria-checked="true" data-mode="translated" data-i18n="modeTranslated">Translated</button>
+            <button type="button" class="segment-btn" role="radio" aria-checked="false" data-mode="dual" data-i18n="modeDual">Dual</button>
+          </div>
         </div>
-      </div>
+
+        <!-- Row 3: Font Size -->
+        <div class="rail-row rail-row--stack">
+          <div class="rail-row-head">
+            <label class="rail-label" for="font-size" data-i18n="labelSize">Size</label>
+            <output class="size-value" id="font-size-value" for="font-size">24px</output>
+          </div>
+          <div class="slider-track-wrap">
+            <input type="range" id="font-size" min="16" max="44" value="24" step="2">
+          </div>
+          <div class="stop-row stop-row--4" role="group" aria-label="Size presets">
+            <button type="button" class="stop-btn preset-btn" data-size="20" data-i18n="sizeS">S</button>
+            <button type="button" class="stop-btn preset-btn active" data-size="24" data-i18n="sizeM">M</button>
+            <button type="button" class="stop-btn preset-btn" data-size="28" data-i18n="sizeL">L</button>
+            <button type="button" class="stop-btn preset-btn" data-size="36" data-i18n="sizeXL">XL</button>
+          </div>
+        </div>
+
+        <!-- Row 4: Backdrop -->
+        <div class="rail-row rail-row--inline">
+          <span class="rail-label" id="backdrop-label" data-i18n="labelBackdrop">Backdrop</span>
+          <div class="stop-row stop-row--4 stop-row--control" role="group" aria-labelledby="backdrop-label">
+            <button type="button" class="stop-btn backdrop-btn" data-opacity="0" data-i18n="backdropOff">Off</button>
+            <button type="button" class="stop-btn backdrop-btn" data-opacity="0.55" data-i18n="backdropSoft">Soft</button>
+            <button type="button" class="stop-btn backdrop-btn active" data-opacity="0.8" data-i18n="backdropCinema">Cinema</button>
+            <button type="button" class="stop-btn backdrop-btn" data-opacity="0.94" data-i18n="backdropSolid">Solid</button>
+          </div>
+        </div>
+
+        <!-- Row 5: Lift -->
+        <div class="rail-row rail-row--inline">
+          <span class="rail-label" id="lift-label" data-i18n="labelLift">Lift</span>
+          <div class="stop-row stop-row--3 stop-row--control" role="group" aria-labelledby="lift-label">
+            <button type="button" class="stop-btn lift-btn active" data-offset="8" data-i18n="liftLow">Low</button>
+            <button type="button" class="stop-btn lift-btn" data-offset="14" data-i18n="liftMid">Mid</button>
+            <button type="button" class="stop-btn lift-btn" data-offset="20" data-i18n="liftHigh">High</button>
+          </div>
+        </div>
+      </section>
     </main>
 
-    <footer class="footer">
-      <span>Tối ưu cho HBO Max & Max.com</span>
+    <footer class="console-footer">
+      <div class="hotkey-hint">
+        <kbd class="kbd-chip">Alt+S</kbd>
+        <span data-i18n="hotkeyHint">Toggle</span>
+      </div>
+      <div class="footer-meta">
+        <button type="button" class="diag-btn" id="btn-diagnostics" data-i18n="diagCopy" data-i18n-title="diagTitle" title="Copy privacy-safe status snapshot (no video titles or account data)">Diagnostics</button>
+        <span class="meta-sep" aria-hidden="true">·</span>
+        <span class="version-label" id="version-label">v1.1.0</span>
+      </div>
     </footer>
   </div>
 
-  <script src="popup.js"></script>
+  <script type="module" src="popup.js"></script>
 </body>
 </html>

@@ -1,13 +1,21 @@
 import { TranslationCache } from '../shared/translation-cache.js';
-import { translateTextWithFallback } from '../shared/translator.js';
+import { createGoogleTranslateAdapter } from '../shared/translator.js';
+import { getDefaultSettings, normalizeSettings } from '../shared/languages.js';
 
-// Initialize LRU memory cache with 1000-entry capacity
-const translationCache = new TranslationCache(1000);
+// Initialize LRU memory cache with 1200-entry language-scoped capacity
+const translationCache = new TranslationCache(1200);
 
-// Storage key for persistent cache across service worker lifecycles
-const CACHE_STORAGE_KEY = 'max_vietsub_cache_v2';
-const LEGACY_CACHE_KEY = 'max_vietsub_cache_v1';
-const SETTINGS_STORAGE_KEY = 'max_vietsub_settings';
+// Clean provider adapter (in-flight dedupe + bounded concurrency + 429 cooldown)
+const translatorAdapter = createGoogleTranslateAdapter({
+  fetchFn: fetch,
+  cache: translationCache,
+  maxConcurrent: 4,
+  rateLimitCooldownMs: 15000
+});
+
+// Storage keys (v3 is language-scoped: sl:tl:text; purge legacy unscoped v1/v2 keys)
+const CACHE_STORAGE_KEY = 'max_subtitles_cache_v3';
+const LEGACY_CACHE_KEYS = ['max_vietsub_cache_v1', 'max_vietsub_cache_v2'];
 
 // Hydrate memory cache from chrome.storage.local on startup
 async function hydrateCache() {
@@ -15,18 +23,18 @@ async function hydrateCache() {
     return;
   }
   try {
-    await chrome.storage.local.remove([LEGACY_CACHE_KEY]);
+    await chrome.storage.local.remove(LEGACY_CACHE_KEYS);
     const data = await chrome.storage.local.get([CACHE_STORAGE_KEY]);
-    if (data && data[CACHE_STORAGE_KEY]) {
-      const savedEntries = data[CACHE_STORAGE_KEY];
-      if (Array.isArray(savedEntries)) {
-        for (const [key, val] of savedEntries) {
-          translationCache.set(key, val);
+    const savedEntries = data && data[CACHE_STORAGE_KEY];
+    if (Array.isArray(savedEntries)) {
+      for (const entry of savedEntries) {
+        if (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string' && typeof entry[1] === 'string') {
+          translationCache.set(entry[0], entry[1]);
         }
       }
     }
   } catch (err) {
-    console.warn('[MaxVietSub ServiceWorker] Failed to hydrate cache:', err);
+    console.warn('[MaxSubtitles ServiceWorker] Failed to hydrate cache:', err);
   }
 }
 
@@ -39,16 +47,14 @@ function persistCacheDebounced() {
   if (persistTimeout) clearTimeout(persistTimeout);
   persistTimeout = setTimeout(async () => {
     try {
-      // Store recent 300 entries in local storage
-      const entries = Array.from(translationCache.cache.entries()).slice(-300);
+      const entries = Array.from(translationCache.cache.entries()).slice(-400);
       await chrome.storage.local.set({ [CACHE_STORAGE_KEY]: entries });
     } catch (err) {
-      console.warn('[MaxVietSub ServiceWorker] Failed to persist cache:', err);
+      console.warn('[MaxSubtitles ServiceWorker] Failed to persist cache:', err);
     }
   }, 3000);
 }
 
-// Run initial hydration
 hydrateCache();
 
 // Message listener
@@ -60,45 +66,45 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Handle subtitle translation request
   if (message.type === 'TRANSLATE_CUE' || message.type === 'TRANSLATE_TEXT') {
     const text = message.text;
-    const sourceLang = message.sourceLang || 'en';
-    const targetLang = message.targetLang || 'vi';
+    const sourceLang = message.sourceLang || 'auto';
+    const targetLang = message.targetLang || 'en';
+    const isPrewarm = message.isPrewarm === true;
 
     if (!text || typeof text !== 'string' || !text.trim()) {
-      sendResponse({ translatedText: text, cached: false });
+      sendResponse({ translatedText: text, cached: false, targetLang });
       return false;
     }
 
-    // Check fast in-memory LRU cache
-    if (translationCache.has(text)) {
-      const cachedResult = translationCache.get(text);
-      sendResponse({ translatedText: cachedResult, cached: true });
-      return false;
-    }
-
-    // Perform translation with fallback
-    translateTextWithFallback(text, {
-      fetchFn: fetch,
-      sourceLang,
-      targetLang,
-      cache: translationCache
-    })
-      .then((translatedText) => {
-        persistCacheDebounced();
-        sendResponse({ translatedText, cached: false });
+    translatorAdapter
+      .translate(text, { sourceLang, targetLang, isPrewarm })
+      .then((result) => {
+        if (!result.cached && !result.rateLimited) {
+          persistCacheDebounced();
+        }
+        sendResponse({
+          translatedText: result.translatedText,
+          cached: result.cached,
+          rateLimited: result.rateLimited,
+          targetLang
+        });
       })
       .catch((err) => {
-        console.warn('[MaxVietSub ServiceWorker] Translation error, falling back:', err);
-        sendResponse({ translatedText: text, cached: false, error: err.message });
+        console.warn('[MaxSubtitles ServiceWorker] Translation error, falling back:', err);
+        sendResponse({ translatedText: text, cached: false, targetLang, error: err.message });
       });
 
-    // Return true to indicate asynchronous sendResponse
     return true;
   }
 
   // Handle settings retrieval
   if (message.type === 'GET_SETTINGS') {
-    chrome.storage.sync.get({ enabled: true, fontSize: 24 }, (settings) => {
-      sendResponse({ settings });
+    const storage = (chrome.storage && (chrome.storage.sync || chrome.storage.local)) || null;
+    if (!storage) {
+      sendResponse({ settings: getDefaultSettings() });
+      return false;
+    }
+    storage.get(null, (stored) => {
+      sendResponse({ settings: normalizeSettings(stored) });
     });
     return true;
   }
@@ -106,10 +112,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Handle cache clearance
   if (message.type === 'CLEAR_CACHE') {
     translationCache.clear();
-    chrome.storage.local.remove([CACHE_STORAGE_KEY], () => {
-      sendResponse({ success: true });
-    });
-    return true;
+    if (chrome.storage && chrome.storage.local) {
+      chrome.storage.local.remove([CACHE_STORAGE_KEY, ...LEGACY_CACHE_KEYS], () => {
+        sendResponse({ success: true });
+      });
+      return true;
+    }
+    sendResponse({ success: true });
+    return false;
   }
 
   return false;

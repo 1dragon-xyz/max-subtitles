@@ -1,20 +1,20 @@
 /**
- * Max VietSub - MAIN World Page Hook
+ * Max Subtitles — MAIN World Page Hook
  * Non-destructively intercepts VTTCue / TextTrack.addCue and WebVTT / TTML subtitle payloads
- * from HBO Max's player (Beam-Web / Shaka Player) and forwards cues to the content script.
+ * from HBO Max / Max.com's player (Beam-Web / Shaka Player) and forwards cues to the content script.
  */
-(function initMaxVietSubPageHook() {
+(function initMaxSubtitlesPageHook() {
   'use strict';
 
-  if (window.__MAX_VIETSUB_HOOK_INSTALLED__) return;
-  window.__MAX_VIETSUB_HOOK_INSTALLED__ = true;
+  if (window.__MAX_SUBTITLES_HOOK_INSTALLED__) return;
+  window.__MAX_SUBTITLES_HOOK_INSTALLED__ = true;
 
   function emitCues(cues, sourceType) {
     if (!Array.isArray(cues) || cues.length === 0) return;
     try {
       window.postMessage(
         {
-          source: 'MAX_VIETSUB_PAGE_HOOK',
+          source: 'MAX_SUBTITLES_PAGE_HOOK',
           type: 'CUES_BATCH',
           sourceType,
           cues
@@ -70,7 +70,7 @@
     if (!text || typeof text !== 'string') return [];
     const cues = [];
 
-    // 1. Check for TTML / SMPTE-TT XML (<tt ... <p begin="..." end="...">)
+    // 1. TTML / SMPTE-TT XML (<tt ... <p begin="..." end="...">)
     if (text.includes('<tt') && text.includes('<p')) {
       const pRegex = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
       let match;
@@ -96,7 +96,7 @@
       if (cues.length > 0) return cues;
     }
 
-    // 2. Check for WebVTT
+    // 2. WebVTT
     if (text.includes('WEBVTT') || text.includes('-->')) {
       const blocks = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split(/\n\n+/);
       for (const block of blocks) {
@@ -125,7 +125,7 @@
       if (typeof data === 'string') {
         text = data;
       } else if (data instanceof ArrayBuffer) {
-        if (data.byteLength > 2 * 1024 * 1024) return; // Ignore huge video segments > 2MB
+        if (data.byteLength > 2 * 1024 * 1024) return;
         text = new TextDecoder('utf-8', { fatal: false }).decode(data);
       } else if (ArrayBuffer.isView(data)) {
         if (data.byteLength > 2 * 1024 * 1024) return;
@@ -198,14 +198,14 @@
     const origSend = XMLHttpRequest.prototype.send;
 
     XMLHttpRequest.prototype.open = function (method, url) {
-      this.__maxVietSubUrl = typeof url === 'string' ? url : '';
+      this.__maxSubtitlesUrl = typeof url === 'string' ? url : '';
       return origOpen.apply(this, arguments);
     };
 
     XMLHttpRequest.prototype.send = function () {
       this.addEventListener('load', function () {
         try {
-          const url = this.__maxVietSubUrl || '';
+          const url = this.__maxSubtitlesUrl || '';
           const isLikelySubtitle =
             /\.(vtt|ttml|dfxp|xml|mp4|m4s|dash)(\?|$)/i.test(url) ||
             /subtitle|caption|text/i.test(url);

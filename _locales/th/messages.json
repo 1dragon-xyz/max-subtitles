@@ -1,0 +1,98 @@
+{
+  "extName": {
+    "message": "Max Subtitles — ซับแปลและสองภาษา"
+  },
+  "extDescription": {
+    "message": "ซับไตเติลแปลสดและสองภาษา 16 ภาษาสำหรับ HBO Max และ Max.com ไม่ต้องล็อกอิน มีแคชย้อนดูทันที"
+  },
+  "actionTitle": {
+    "message": "Max Subtitles"
+  },
+  "statusActive": {
+    "message": "เปิดอยู่"
+  },
+  "statusPaused": {
+    "message": "พักไว้"
+  },
+  "statusWaiting": {
+    "message": "พร้อมบน Max"
+  },
+  "toggleAria": {
+    "message": "เปิดหรือปิดซับไตเติล"
+  },
+  "stageLabel": {
+    "message": "ตัวอย่างซับไตเติล"
+  },
+  "stagePaused": {
+    "message": "พักซับไตเติลไว้"
+  },
+  "labelLanguage": {
+    "message": "ภาษาปลายทาง"
+  },
+  "labelMode": {
+    "message": "รูปแบบ"
+  },
+  "modeTranslated": {
+    "message": "แปลภาษาเดียว"
+  },
+  "modeDual": {
+    "message": "สองภาษา"
+  },
+  "labelSize": {
+    "message": "ขนาด"
+  },
+  "sizeS": {
+    "message": "S"
+  },
+  "sizeM": {
+    "message": "M"
+  },
+  "sizeL": {
+    "message": "L"
+  },
+  "sizeXL": {
+    "message": "XL"
+  },
+  "labelBackdrop": {
+    "message": "พื้นหลัง"
+  },
+  "backdropOff": {
+    "message": "ปิด"
+  },
+  "backdropSoft": {
+    "message": "บาง"
+  },
+  "backdropCinema": {
+    "message": "โรงหนัง"
+  },
+  "backdropSolid": {
+    "message": "ทึบ"
+  },
+  "labelLift": {
+    "message": "ระดับ"
+  },
+  "liftLow": {
+    "message": "ต่ำ"
+  },
+  "liftMid": {
+    "message": "กลาง"
+  },
+  "liftHigh": {
+    "message": "สูง"
+  },
+  "hotkeyHint": {
+    "message": "สลับ"
+  },
+  "diagCopy": {
+    "message": "ข้อมูลระบบ"
+  },
+  "diagCopied": {
+    "message": "คัดลอกแล้ว"
+  },
+  "diagTitle": {
+    "message": "คัดลอกสถานะแบบไม่ระบุตัวตน (ไม่มีชื่อเรื่องหรือบัญชี)"
+  },
+  "diagOpenMax": {
+    "message": "เปิด Max เพื่อเริ่ม"
+  }
+}

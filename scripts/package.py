@@ -9,6 +9,7 @@ import sys
 import json
 import zipfile
 
+
 def build_package():
     root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     manifest_path = os.path.join(root_dir, 'manifest.json')
@@ -20,22 +21,19 @@ def build_package():
     with open(manifest_path, 'r', encoding='utf-8') as f:
         manifest = json.load(f)
 
-    version = manifest.get('version', '1.0.0')
+    version = manifest.get('version', '1.1.0')
     dist_dir = os.path.join(root_dir, 'dist')
     os.makedirs(dist_dir, exist_ok=True)
 
     zip_filename = f"max-subtitles-v{version}.zip"
     zip_path = os.path.join(dist_dir, zip_filename)
 
-    # Clean previous build
     if os.path.exists(zip_path):
         os.remove(zip_path)
 
-    # Required files and directories to include in extension package
-    includes = ['manifest.json', 'icons', 'src', 'LICENSE', 'PRIVACY.md']
+    includes = ['manifest.json', '_locales', 'icons', 'src', 'LICENSE', 'PRIVACY.md']
     excluded_extensions = ['.DS_Store', '.git', '.tmp', '.log']
-    # Files that must never ship in the extension package (test/dev/publish tooling)
-    excluded_paths = ['src/shared/e2e-credentials.js', 'src/shared/cws-api-v2.js']
+    excluded_paths = {'src/shared/e2e-credentials.js', 'src/shared/cws-api-v2.js'}
 
     total_files = 0
     with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zip_file:
@@ -46,11 +44,12 @@ def build_package():
                 total_files += 1
             elif os.path.isdir(full_path):
                 for root, dirs, files in os.walk(full_path):
-                    for file in files:
+                    dirs.sort()
+                    for file in sorted(files):
                         if any(file.endswith(ext) for ext in excluded_extensions):
                             continue
                         file_path = os.path.join(root, file)
-                        arcname = os.path.relpath(file_path, root_dir)
+                        arcname = os.path.relpath(file_path, root_dir).replace(os.sep, '/')
                         if arcname in excluded_paths:
                             continue
                         zip_file.write(file_path, arcname=arcname)
@@ -65,6 +64,7 @@ def build_package():
     print(f"Files:      {total_files}")
     print(f"Size:       {file_size_kb:.1f} KB")
     print("Ready for upload to Chrome Web Store Developer Dashboard!")
+
 
 if __name__ == '__main__':
     build_package()

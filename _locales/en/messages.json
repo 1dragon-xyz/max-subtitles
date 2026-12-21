@@ -1,0 +1,98 @@
+{
+  "extName": {
+    "message": "Max Subtitles — Dual & Live Subtitles"
+  },
+  "extDescription": {
+    "message": "Clean translated and dual subtitles in 16 languages for HBO Max and Max.com. Zero login, instant replay cache."
+  },
+  "actionTitle": {
+    "message": "Max Subtitles"
+  },
+  "statusActive": {
+    "message": "Active"
+  },
+  "statusPaused": {
+    "message": "Paused"
+  },
+  "statusWaiting": {
+    "message": "Ready on Max"
+  },
+  "toggleAria": {
+    "message": "Enable subtitles"
+  },
+  "stageLabel": {
+    "message": "Cinema stage preview"
+  },
+  "stagePaused": {
+    "message": "Subtitles paused"
+  },
+  "labelLanguage": {
+    "message": "Target language"
+  },
+  "labelMode": {
+    "message": "Display mode"
+  },
+  "modeTranslated": {
+    "message": "Translated"
+  },
+  "modeDual": {
+    "message": "Dual"
+  },
+  "labelSize": {
+    "message": "Size"
+  },
+  "sizeS": {
+    "message": "S"
+  },
+  "sizeM": {
+    "message": "M"
+  },
+  "sizeL": {
+    "message": "L"
+  },
+  "sizeXL": {
+    "message": "XL"
+  },
+  "labelBackdrop": {
+    "message": "Backdrop"
+  },
+  "backdropOff": {
+    "message": "Off"
+  },
+  "backdropSoft": {
+    "message": "Soft"
+  },
+  "backdropCinema": {
+    "message": "Cinema"
+  },
+  "backdropSolid": {
+    "message": "Solid"
+  },
+  "labelLift": {
+    "message": "Lift"
+  },
+  "liftLow": {
+    "message": "Low"
+  },
+  "liftMid": {
+    "message": "Mid"
+  },
+  "liftHigh": {
+    "message": "High"
+  },
+  "hotkeyHint": {
+    "message": "Toggle"
+  },
+  "diagCopy": {
+    "message": "Diagnostics"
+  },
+  "diagCopied": {
+    "message": "Copied"
+  },
+  "diagTitle": {
+    "message": "Copy privacy-safe status snapshot (no video titles or account data)"
+  },
+  "diagOpenMax": {
+    "message": "Open Max to hook"
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "extName": {
+    "message": "Max Subtitles — Dubbele ondertitels"
+  },
+  "extDescription": {
+    "message": "Vertaalde en dubbele ondertitels in 16 talen voor HBO Max en Max.com. Zonder account, directe lokale cache."
+  },
+  "actionTitle": {
+    "message": "Max Subtitles"
+  },
+  "statusActive": {
+    "message": "Actief"
+  },
+  "statusPaused": {
+    "message": "Gepauzeerd"
+  },
+  "statusWaiting": {
+    "message": "Klaar op Max"
+  },
+  "toggleAria": {
+    "message": "Ondertitels inschakelen"
+  },
+  "stageLabel": {
+    "message": "Bioscoopvoorbeeld"
+  },
+  "stagePaused": {
+    "message": "Ondertitels gepauzeerd"
+  },
+  "labelLanguage": {
+    "message": "Doeltaal"
+  },
+  "labelMode": {
+    "message": "Weergave"
+  },
+  "modeTranslated": {
+    "message": "Vertaald"
+  },
+  "modeDual": {
+    "message": "Dubbel"
+  },
+  "labelSize": {
+    "message": "Grootte"
+  },
+  "sizeS": {
+    "message": "S"
+  },
+  "sizeM": {
+    "message": "M"
+  },
+  "sizeL": {
+    "message": "L"
+  },
+  "sizeXL": {
+    "message": "XL"
+  },
+  "labelBackdrop": {
+    "message": "Achtergrond"
+  },
+  "backdropOff": {
+    "message": "Uit"
+  },
+  "backdropSoft": {
+    "message": "Zacht"
+  },
+  "backdropCinema": {
+    "message": "Cinema"
+  },
+  "backdropSolid": {
+    "message": "Vol"
+  },
+  "labelLift": {
+    "message": "Hoogte"
+  },
+  "liftLow": {
+    "message": "Laag"
+  },
+  "liftMid": {
+    "message": "Midden"
+  },
+  "liftHigh": {
+    "message": "Hoog"
+  },
+  "hotkeyHint": {
+    "message": "Wisselen"
+  },
+  "diagCopy": {
+    "message": "Diagnose"
+  },
+  "diagCopied": {
+    "message": "Gekopieerd"
+  },
+  "diagTitle": {
+    "message": "Kopieer anonieme status (geen titels of accountgegevens)"
+  },
+  "diagOpenMax": {
+    "message": "Open Max om te starten"
+  }
+}

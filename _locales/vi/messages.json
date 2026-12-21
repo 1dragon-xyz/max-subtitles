@@ -1,0 +1,98 @@
+{
+  "extName": {
+    "message": "Max Subtitles — Phụ đề dịch & song ngữ"
+  },
+  "extDescription": {
+    "message": "Phụ đề dịch và song ngữ rõ nét với 16 ngôn ngữ cho HBO Max và Max.com. Không cần đăng nhập, tua lại tức thì."
+  },
+  "actionTitle": {
+    "message": "Max Subtitles"
+  },
+  "statusActive": {
+    "message": "Đang chạy"
+  },
+  "statusPaused": {
+    "message": "Tạm tắt"
+  },
+  "statusWaiting": {
+    "message": "Sẵn sàng trên Max"
+  },
+  "toggleAria": {
+    "message": "Bật hoặc tắt phụ đề"
+  },
+  "stageLabel": {
+    "message": "Khung xem trước phụ đề"
+  },
+  "stagePaused": {
+    "message": "Phụ đề đang tạm tắt"
+  },
+  "labelLanguage": {
+    "message": "Ngôn ngữ phụ đề"
+  },
+  "labelMode": {
+    "message": "Kiểu hiển thị"
+  },
+  "modeTranslated": {
+    "message": "Chỉ bản dịch"
+  },
+  "modeDual": {
+    "message": "Song ngữ"
+  },
+  "labelSize": {
+    "message": "Cỡ chữ"
+  },
+  "sizeS": {
+    "message": "S"
+  },
+  "sizeM": {
+    "message": "M"
+  },
+  "sizeL": {
+    "message": "L"
+  },
+  "sizeXL": {
+    "message": "XL"
+  },
+  "labelBackdrop": {
+    "message": "Nền chữ"
+  },
+  "backdropOff": {
+    "message": "Không"
+  },
+  "backdropSoft": {
+    "message": "Mờ nhẹ"
+  },
+  "backdropCinema": {
+    "message": "Rạp"
+  },
+  "backdropSolid": {
+    "message": "Đậm"
+  },
+  "labelLift": {
+    "message": "Vị trí"
+  },
+  "liftLow": {
+    "message": "Thấp"
+  },
+  "liftMid": {
+    "message": "Vừa"
+  },
+  "liftHigh": {
+    "message": "Cao"
+  },
+  "hotkeyHint": {
+    "message": "Bật/tắt"
+  },
+  "diagCopy": {
+    "message": "Chẩn đoán"
+  },
+  "diagCopied": {
+    "message": "Đã chép"
+  },
+  "diagTitle": {
+    "message": "Chép trạng thái kỹ thuật ẩn danh (không chứa tên phim hay tài khoản)"
+  },
+  "diagOpenMax": {
+    "message": "Mở Max để bắt sub"
+  }
+}

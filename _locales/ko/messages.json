@@ -1,0 +1,98 @@
+{
+  "extName": {
+    "message": "Max Subtitles — 이중·실시간 자막"
+  },
+  "extDescription": {
+    "message": "HBO Max 및 Max.com용 16개 언어 번역·이중 자막. 로그인 불필요, 로컬 캐시로 되감기 시 즉시 표시됩니다."
+  },
+  "actionTitle": {
+    "message": "Max Subtitles"
+  },
+  "statusActive": {
+    "message": "활성"
+  },
+  "statusPaused": {
+    "message": "일시정지"
+  },
+  "statusWaiting": {
+    "message": "Max 대기 중"
+  },
+  "toggleAria": {
+    "message": "자막 켜기 또는 끄기"
+  },
+  "stageLabel": {
+    "message": "시네마 미리보기"
+  },
+  "stagePaused": {
+    "message": "자막이 일시정지됨"
+  },
+  "labelLanguage": {
+    "message": "번역 언어"
+  },
+  "labelMode": {
+    "message": "표시 모드"
+  },
+  "modeTranslated": {
+    "message": "번역만"
+  },
+  "modeDual": {
+    "message": "이중 자막"
+  },
+  "labelSize": {
+    "message": "크기"
+  },
+  "sizeS": {
+    "message": "S"
+  },
+  "sizeM": {
+    "message": "M"
+  },
+  "sizeL": {
+    "message": "L"
+  },
+  "sizeXL": {
+    "message": "XL"
+  },
+  "labelBackdrop": {
+    "message": "배경"
+  },
+  "backdropOff": {
+    "message": "없음"
+  },
+  "backdropSoft": {
+    "message": "연함"
+  },
+  "backdropCinema": {
+    "message": "시네마"
+  },
+  "backdropSolid": {
+    "message": "진함"
+  },
+  "labelLift": {
+    "message": "위치"
+  },
+  "liftLow": {
+    "message": "낮게"
+  },
+  "liftMid": {
+    "message": "중간"
+  },
+  "liftHigh": {
+    "message": "높게"
+  },
+  "hotkeyHint": {
+    "message": "전환"
+  },
+  "diagCopy": {
+    "message": "진단 복사"
+  },
+  "diagCopied": {
+    "message": "복사됨"
+  },
+  "diagTitle": {
+    "message": "익명 상태 스냅샷 복사 (작품명 및 계정 정보 미포함)"
+  },
+  "diagOpenMax": {
+    "message": "Max에서 자동 연결"
+  }
+}

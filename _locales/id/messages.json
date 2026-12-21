@@ -1,0 +1,98 @@
+{
+  "extName": {
+    "message": "Max Subtitles — Subtitle Ganda"
+  },
+  "extDescription": {
+    "message": "Subtitle terjemahan dan ganda dalam 16 bahasa untuk HBO Max dan Max.com. Tanpa login, cache putar ulang lokal."
+  },
+  "actionTitle": {
+    "message": "Max Subtitles"
+  },
+  "statusActive": {
+    "message": "Aktif"
+  },
+  "statusPaused": {
+    "message": "Dijeda"
+  },
+  "statusWaiting": {
+    "message": "Siap di Max"
+  },
+  "toggleAria": {
+    "message": "Aktifkan subtitle"
+  },
+  "stageLabel": {
+    "message": "Pratinjau layar"
+  },
+  "stagePaused": {
+    "message": "Subtitle dijeda"
+  },
+  "labelLanguage": {
+    "message": "Bahasa target"
+  },
+  "labelMode": {
+    "message": "Tampilan"
+  },
+  "modeTranslated": {
+    "message": "Terjemahan"
+  },
+  "modeDual": {
+    "message": "Ganda"
+  },
+  "labelSize": {
+    "message": "Ukuran"
+  },
+  "sizeS": {
+    "message": "S"
+  },
+  "sizeM": {
+    "message": "M"
+  },
+  "sizeL": {
+    "message": "L"
+  },
+  "sizeXL": {
+    "message": "XL"
+  },
+  "labelBackdrop": {
+    "message": "Latar"
+  },
+  "backdropOff": {
+    "message": "Mati"
+  },
+  "backdropSoft": {
+    "message": "Tipis"
+  },
+  "backdropCinema": {
+    "message": "Sinema"
+  },
+  "backdropSolid": {
+    "message": "Pekat"
+  },
+  "labelLift": {
+    "message": "Posisi"
+  },
+  "liftLow": {
+    "message": "Rendah"
+  },
+  "liftMid": {
+    "message": "Sedang"
+  },
+  "liftHigh": {
+    "message": "Tinggi"
+  },
+  "hotkeyHint": {
+    "message": "Sakelar"
+  },
+  "diagCopy": {
+    "message": "Diagnostik"
+  },
+  "diagCopied": {
+    "message": "Disalin"
+  },
+  "diagTitle": {
+    "message": "Salin status teknis anonim (tanpa judul film atau akun)"
+  },
+  "diagOpenMax": {
+    "message": "Buka Max untuk mulai"
+  }
+}

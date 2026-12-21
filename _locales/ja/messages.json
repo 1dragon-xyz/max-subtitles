@@ -1,0 +1,98 @@
+{
+  "extName": {
+    "message": "Max Subtitles — 二言語・翻訳字幕"
+  },
+  "extDescription": {
+    "message": "HBO Max・Max.com向けの16言語対応翻訳＆二言語字幕。ログイン不要、ローカルキャッシュで巻き戻しも即表示。"
+  },
+  "actionTitle": {
+    "message": "Max Subtitles"
+  },
+  "statusActive": {
+    "message": "有効"
+  },
+  "statusPaused": {
+    "message": "一時停止"
+  },
+  "statusWaiting": {
+    "message": "Maxで待機中"
+  },
+  "toggleAria": {
+    "message": "字幕を切り替え"
+  },
+  "stageLabel": {
+    "message": "シネマプレビュー"
+  },
+  "stagePaused": {
+    "message": "字幕は停止中です"
+  },
+  "labelLanguage": {
+    "message": "翻訳先言語"
+  },
+  "labelMode": {
+    "message": "表示モード"
+  },
+  "modeTranslated": {
+    "message": "翻訳のみ"
+  },
+  "modeDual": {
+    "message": "二言語"
+  },
+  "labelSize": {
+    "message": "サイズ"
+  },
+  "sizeS": {
+    "message": "S"
+  },
+  "sizeM": {
+    "message": "M"
+  },
+  "sizeL": {
+    "message": "L"
+  },
+  "sizeXL": {
+    "message": "XL"
+  },
+  "labelBackdrop": {
+    "message": "背景"
+  },
+  "backdropOff": {
+    "message": "なし"
+  },
+  "backdropSoft": {
+    "message": "薄め"
+  },
+  "backdropCinema": {
+    "message": "シネマ"
+  },
+  "backdropSolid": {
+    "message": "濃いめ"
+  },
+  "labelLift": {
+    "message": "位置"
+  },
+  "liftLow": {
+    "message": "低め"
+  },
+  "liftMid": {
+    "message": "標準"
+  },
+  "liftHigh": {
+    "message": "高め"
+  },
+  "hotkeyHint": {
+    "message": "切替"
+  },
+  "diagCopy": {
+    "message": "診断情報"
+  },
+  "diagCopied": {
+    "message": "コピー済"
+  },
+  "diagTitle": {
+    "message": "匿名の状態スナップショットをコピー（作品名・アカウント情報なし）"
+  },
+  "diagOpenMax": {
+    "message": "Maxを開いて開始"
+  }
+}

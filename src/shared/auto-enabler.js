@@ -1,13 +1,24 @@
 /**
- * Max VietSub - Automatic English Subtitle Enabler
- * Makes sure HBO Max is producing English cues, even when the user left subtitles OFF.
- * The HBO UI can be localized (e.g. Vietnamese), so labels are matched in both languages.
+ * Max Subtitles — Automatic Subtitle Track Capture & Player Discovery Helper
+ * Works across localized HBO Max / Max.com player interfaces (16 languages)
+ * while prioritizing language-agnostic TextTrack APIs and data-testid attributes.
  */
 
-const ENGLISH_OPTION_RE = /^(english|tiếng anh)(\s*[[(-]?\s*cc\s*[\])]?)?$/i;
-const OFF_OPTION_RE = /^(off|tắt|none|không|disabled?)$/i;
-const SUBTITLE_HEADING_RE = /^(phụ đề|subtitles?|captions?|closed captions?)$/i;
-const AUDIO_SUB_LABEL_RE = /(âm thanh|audio).*(phụ đề|subtitle|caption)|phụ đề|subtitles?|captions?/i;
+const ENGLISH_OPTION_RE =
+  /^(english|tiếng anh|inglés|ingles|inglês|anglais|englisch|inglese|angielski|engels|bahasa inggris|inggris|อังกฤษ|ภาษาอังกฤษ|英语|英語|영어|الإنجليزية)(\s*[[(-]?\s*(cc|sdh|original|gốc)\s*[\])]?)?$/i;
+
+const OFF_OPTION_RE =
+  /^(off|tắt|none|không|disabled?|desactivado|desactivada|desativado|desativada|désactivé|désactivée|aucun|aus|disattivati|disattivato|wyłączone|wyłącz|uit|mati|nonaktif|ปิด|关闭|關閉|オフ|끄기|إيقاف)$/i;
+
+const SUBTITLE_HEADING_RE =
+  /^(phụ đề|subtitles?|captions?|closed captions?|subtítulos|legendas|sous-titres|untertitel|sottotitoli|napisy|ondertiteling|ondertitels|คำบรรยาย|ซับไตเติล|字幕|자막|الترجمة|الترجمات)$/i;
+
+const AUDIO_SUB_LABEL_RE =
+  /(âm thanh|audio|sonido|áudio|ton|dźwięk|geluid|suara|เสียง|音声|오디오|الصوت).*(phụ đề|subtitle|caption|subtítulo|legenda|sous-titre|untertitel|sottotitol|napis|ondertitel|คำบรรยาย|字幕|자막|الترجمة)|phụ đề|subtitles?|captions?|subtítulos|legendas|sous-titres|untertitel|sottotitoli|napisy|ondertiteling|คำบรรยาย|字幕|자막|الترجمة/i;
+
+const CLOSE_LABEL_RE =
+  /(close|đóng|thoát|cerrar|fechar|fermer|schließen|schliessen|chiudi|zamknij|sluiten|tutup|ปิด|关闭|關閉|閉じる|닫기|إغلاق)/i;
+
 const FOLLOWING = 4; // Node.DOCUMENT_POSITION_FOLLOWING
 
 /**
@@ -20,7 +31,52 @@ export function isEnglishTrack(track) {
   const label = (track.label || '').toLowerCase().trim();
 
   if (lang.startsWith('en') || lang === 'eng') return true;
-  return label.includes('english') || label.includes('tiếng anh') || label.includes('en [cc]');
+  return (
+    ENGLISH_OPTION_RE.test(label) ||
+    label.includes('english') ||
+    label.includes('tiếng anh') ||
+    label.includes('en [cc]')
+  );
+}
+
+/**
+ * Selects the best active <video> element from a list/NodeList, avoiding
+ * hidden 0x0 ad/preload elements during ad breaks or episode transitions.
+ * @param {ArrayLike<HTMLVideoElement|object>} videos
+ * @returns {HTMLVideoElement|object|null}
+ */
+export function selectBestVideoElement(videos) {
+  if (!videos || videos.length === 0) return null;
+  const list = Array.from(videos).filter((v) => v && v.isConnected !== false);
+  if (list.length === 0) return null;
+  if (list.length === 1) return list[0];
+
+  const scoreVideo = (v) => {
+    let score = 0;
+    const rect =
+      typeof v.getBoundingClientRect === 'function'
+        ? v.getBoundingClientRect()
+        : { width: v.videoWidth || 0, height: v.videoHeight || 0 };
+    const area = Math.max(0, (rect.width || 0) * (rect.height || 0));
+    if (area > 10000) score += 1000;
+    if (!v.paused) score += 500;
+    if ((v.readyState || 0) >= 3) score += 250;
+    if (v.textTracks && v.textTracks.length > 0) score += 200;
+    if ((v.duration || 0) > 120) score += 150; // Prefer feature content over short pre-roll ads
+    score += Math.min(area / 10000, 100);
+    return score;
+  };
+
+  let best = list[0];
+  let bestScore = scoreVideo(best);
+  for (let i = 1; i < list.length; i++) {
+    const s = scoreVideo(list[i]);
+    if (s > bestScore) {
+      best = list[i];
+      bestScore = s;
+    }
+  }
+  return best;
 }
 
 /**
@@ -40,8 +96,8 @@ export function getMaxCueEndTime(cues) {
 }
 
 /**
- * Checks whether the playback position is nearing or past the current subtitle horizon,
- * meaning HBO Max has only buffered subtitles up to the current segment and requires
+ * Checks whether playback is nearing or past the current subtitle horizon,
+ * meaning Max has only buffered subtitles up to the current segment and needs
  * a brief re-activation to download the next segment.
  *
  * @param {Array<{endTime: number}>} cues
@@ -54,7 +110,7 @@ export function needsSubtitleHorizonRefresh(cues, currentTime, duration, lookahe
   if (!Array.isArray(cues) || cues.length === 0) return false;
   if (typeof currentTime !== 'number' || typeof duration !== 'number') return false;
 
-  // If the video is within 45s of the end, do not trigger refresh (avoids credits loops)
+  // Within 45s of end: skip refresh (avoids credits loops)
   if (duration > 0 && currentTime >= duration - 45) {
     return false;
   }
@@ -62,13 +118,12 @@ export function needsSubtitleHorizonRefresh(cues, currentTime, duration, lookahe
   const maxEnd = getMaxCueEndTime(cues);
   if (maxEnd === 0) return false;
 
-  // If current playback is within lookaheadSec (e.g. 20s) of maxEnd, or past it:
   return maxEnd - currentTime <= lookaheadSec;
 }
 
 /**
  * Checks whether the HTML5 video element has loaded enough data and started playback
- * so that HBO Max's player has populated its subtitle tracks in the menu.
+ * so that Max's player has populated its subtitle tracks in the menu.
  * @param {HTMLVideoElement|object} video
  * @returns {boolean}
  */
@@ -85,11 +140,10 @@ export function isVideoReadyForSubtitles(video) {
 }
 
 /**
- * Ensures an English text track is producing cues WITHOUT rendering natively:
- * a 'disabled' track becomes 'hidden' (cues load and fire events, nothing is drawn).
- * Tracks that are already 'hidden'/'showing' are left alone.
+ * Ensures an English (or first available) text track produces cues WITHOUT
+ * rendering natively: a 'disabled' track becomes 'hidden'.
  * @param {HTMLVideoElement|object} video
- * @returns {boolean} True if an English track exists and is not disabled
+ * @returns {boolean}
  */
 export function activateEnglishTextTrack(video) {
   if (!video || !video.textTracks || video.textTracks.length === 0) return false;
@@ -107,7 +161,7 @@ export function activateEnglishTextTrack(video) {
 }
 
 /**
- * Finds the Audio & Subtitles button in the player control bar (English or localized label).
+ * Finds the Audio & Subtitles button in the player control bar across all supported locales.
  * @param {HTMLElement|Document|object} container
  * @returns {HTMLElement|null}
  */
@@ -116,13 +170,13 @@ export function findAudioSubtitleButton(container) {
 
   if (typeof container.querySelector === 'function') {
     const selectors = [
+      'button[data-testid*="audio-subtitle" i]',
+      'button[data-testid*="subtitle-button" i]',
       'button[aria-label*="Audio and Subtitles" i]',
       'button[aria-label*="Audio and Captions" i]',
       'button[aria-label*="Subtitles and Audio" i]',
       'button[aria-label*="Audio & Subtitles" i]',
-      'button[aria-label*="phụ đề" i]',
-      'button[data-testid*="audio-subtitle" i]',
-      'button[data-testid*="subtitle-button" i]'
+      'button[aria-label*="phụ đề" i]'
     ];
     for (const sel of selectors) {
       try {
@@ -148,19 +202,23 @@ export function findAudioSubtitleButton(container) {
 }
 
 /**
- * Finds the English SUBTITLE option in the opened menu. The menu also lists audio languages,
- * so when the choice is ambiguous we refuse to click instead of switching the audio track.
+ * Finds the English SUBTITLE option in the opened menu (after the Subtitles heading
+ * so we never switch the audio track by mistake).
  * @param {HTMLElement|Document|object} dialog
  * @returns {HTMLElement|null}
  */
 export function findEnglishOptionElement(dialog) {
   if (!dialog || typeof dialog.querySelectorAll !== 'function') return null;
 
-  const nodes = Array.from(dialog.querySelectorAll('button, [role="radio"], [role="menuitem"], [role="option"], div, label, span'));
+  const nodes = Array.from(
+    dialog.querySelectorAll('button, [role="radio"], [role="menuitem"], [role="option"], div, label, span')
+  );
   const textOf = (el) => (el.textContent || '').trim();
   const testIdOf = (el) => ((el.getAttribute && el.getAttribute('data-testid')) || '').toLowerCase();
 
-  const english = nodes.filter((el) => ENGLISH_OPTION_RE.test(textOf(el)) || testIdOf(el).includes('subtitle-option-en'));
+  const english = nodes.filter(
+    (el) => ENGLISH_OPTION_RE.test(textOf(el)) || testIdOf(el).includes('subtitle-option-en')
+  );
   if (english.length === 0) return null;
 
   const heading = nodes.find((el) => SUBTITLE_HEADING_RE.test(textOf(el)));
@@ -173,7 +231,7 @@ export function findEnglishOptionElement(dialog) {
 }
 
 /**
- * Finds the "Off" / "Tắt" SUBTITLE option in the opened menu (after the Subtitles heading).
+ * Finds the localized "Off" SUBTITLE option in the opened menu (after the Subtitles heading).
  * @param {HTMLElement|Document|object} dialog
  * @returns {HTMLElement|null}
  */
@@ -204,9 +262,7 @@ export function findOffOptionElement(dialog) {
 }
 
 /**
- * Finds the Close [X] button inside the Audio & Subtitles dialog/panel.
- * Supports explicit aria-label/data-testid as well as HBO Max's icon-only <button><svg>...</svg></button>
- * rendered inside the subtitle panel near the "Phụ đề" / "Subtitles" heading.
+ * Finds the Close [X] button inside the Audio & Subtitles dialog/panel across all supported locales.
  * @param {HTMLElement|Document|object} dialog
  * @param {HTMLElement|object|null} [excludeBtn]
  * @returns {HTMLElement|null}
@@ -216,11 +272,11 @@ export function findCloseDialogButton(dialog, excludeBtn = null) {
 
   if (typeof dialog.querySelector === 'function') {
     const closeSelectors = [
+      '[data-testid*="close" i]',
+      '[data-testid*="dismiss" i]',
       'button[aria-label*="Close" i]',
       'button[aria-label*="Đóng" i]',
-      'button[aria-label*="Thoát" i]',
-      '[data-testid*="close" i]',
-      '[data-testid*="dismiss" i]'
+      'button[aria-label*="Thoát" i]'
     ];
     for (const sel of closeSelectors) {
       try {
@@ -235,10 +291,26 @@ export function findCloseDialogButton(dialog, excludeBtn = null) {
   const nodes = Array.from(
     dialog.querySelectorAll('button, [role="button"], [role="radio"], [role="menuitem"], [role="option"], div, label, span')
   );
+
+  // Match localized close aria-label/title across all supported languages
+  for (const node of nodes) {
+    if (node === excludeBtn) continue;
+    const isBtn = node.tagName === 'BUTTON' || (node.getAttribute && node.getAttribute('role') === 'button');
+    if (!isBtn) continue;
+    const label = [
+      node.getAttribute && node.getAttribute('aria-label'),
+      node.getAttribute && node.getAttribute('title')
+    ]
+      .filter(Boolean)
+      .join(' ');
+    if (label && CLOSE_LABEL_RE.test(label)) {
+      return node;
+    }
+  }
+
   const textOf = (el) => (el.textContent || '').trim();
   const heading = nodes.find((el) => SUBTITLE_HEADING_RE.test(textOf(el)));
 
-  // Look for an icon-only button inside the panel containing the "Phụ đề" / "Subtitles" heading
   if (heading) {
     let panel = heading.parentElement;
     for (let depth = 0; depth < 5 && panel; depth++) {
@@ -256,7 +328,6 @@ export function findCloseDialogButton(dialog, excludeBtn = null) {
       panel = panel.parentElement;
     }
 
-    // Fallback: icon-only button with an SVG in the dialog when heading is visible
     const iconButtons = nodes.filter(
       (b) =>
         b !== excludeBtn &&
@@ -274,7 +345,7 @@ export function findCloseDialogButton(dialog, excludeBtn = null) {
 }
 
 /**
- * Ensures no native HTML5 textTracks are in 'showing' mode so native browser captions never overlap.
+ * Ensures no native HTML5 textTracks remain in 'showing' mode so native captions never overlap.
  * @param {HTMLVideoElement|object} video
  */
 export function disableShowingTextTracks(video) {
@@ -292,20 +363,9 @@ export function disableShowingTextTracks(video) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Briefly turns ON English subtitles (1–2s, max 3s) so HBO Max downloads the full subtitle track
- * and our page-hook captures all cues, then immediately turns HBO's subtitles back OFF ("Tắt" / "Off")
- * so only the Vietnamese overlay is displayed with zero dual-subtitle overlap.
- *
- * @param {HTMLVideoElement|object} video
- * @param {HTMLElement|Document|object} [container]
- * @param {{
- *   hasCapturedCues?: () => boolean,
- *   minHoldMs?: number,
- *   maxHoldMs?: number,
- *   pollIntervalMs?: number,
- *   log?: Function
- * }} [opts]
- * @returns {Promise<boolean>}
+ * Briefly turns ON English subtitles (1-2s) so Max downloads the subtitle track
+ * and our page-hook captures cues, then immediately switches Max's native subtitle
+ * back OFF so only our custom overlay renders.
  */
 export async function captureAndTurnOffSubtitles(
   video,
@@ -327,14 +387,12 @@ export async function captureAndTurnOffSubtitles(
   }
 
   const docEl = typeof document !== 'undefined' ? document.documentElement : null;
-  if (docEl) docEl.classList.add('max-vietsub-silent-dialog');
+  if (docEl) docEl.classList.add('max-subtitles-silent-dialog');
 
   let captured = false;
   try {
     btn.click();
 
-    // Wait up to ~2.5s (25 polls) for "English" / "Tiếng Anh" to populate in the menu
-    // (on initial video load, HBO Max may briefly show only "Tắt" / "Off" for 1-2s before tracks appear)
     let enOption = null;
     for (let i = 0; i < 25 && !enOption; i++) {
       await sleep(Math.min(100, pollIntervalMs));
@@ -345,7 +403,6 @@ export async function captureAndTurnOffSubtitles(
       enOption.click();
       log('auto-capture: enabled English subtitles briefly to hook full track');
 
-      // Wait minimum hold time (e.g. 1s), then poll until cues are captured or maxHoldMs (2.5s) is reached
       const startedAt = Date.now();
       await sleep(minHoldMs);
       while (!hasCapturedCues() && Date.now() - startedAt < maxHoldMs) {
@@ -353,10 +410,8 @@ export async function captureAndTurnOffSubtitles(
       }
       captured = Boolean(hasCapturedCues());
 
-      // Now turn HBO's native subtitles back OFF ("Tắt" / "Off") so English never renders on screen
       let offOption = findOffOptionElement(container);
       if (!offOption) {
-        // Re-open menu if selecting English auto-closed it
         btn.click();
         for (let i = 0; i < 8 && !offOption; i++) {
           await sleep(Math.min(100, pollIntervalMs));
@@ -366,7 +421,7 @@ export async function captureAndTurnOffSubtitles(
 
       if (offOption) {
         offOption.click();
-        log('auto-capture: switched HBO native subtitles back to Off/Tắt');
+        log('auto-capture: switched native subtitles back to Off');
       }
     } else {
       log('auto-capture: English subtitle option not yet populated in menu');
@@ -374,13 +429,11 @@ export async function captureAndTurnOffSubtitles(
 
     disableShowingTextTracks(video);
 
-    // Ensure the subtitle menu/dialog is completely closed so it never stays stuck on screen
     await sleep(Math.min(80, pollIntervalMs));
     const closeBtn = findCloseDialogButton(container, btn);
     if (closeBtn && typeof closeBtn.click === 'function') {
       closeBtn.click();
     } else if (findOffOptionElement(container) || !enOption) {
-      // No close button found and menu is still open -> toggle the Audio/Subtitles button to close it
       btn.click();
     }
 
@@ -390,7 +443,7 @@ export async function captureAndTurnOffSubtitles(
   } catch (err) {
     log('auto-capture: error', String(err));
   } finally {
-    if (docEl) setTimeout(() => docEl.classList.remove('max-vietsub-silent-dialog'), 250);
+    if (docEl) setTimeout(() => docEl.classList.remove('max-subtitles-silent-dialog'), 250);
   }
 
   return captured || activateEnglishTextTrack(video);
@@ -398,11 +451,6 @@ export async function captureAndTurnOffSubtitles(
 
 /**
  * Best-effort: make sure English cues are flowing.
- * 1) text track path (cheap, no UI). 2) optional invisible UI path (open menu → pick English → close).
- * @param {HTMLVideoElement} video
- * @param {HTMLElement} [container]
- * @param {{allowUi?: boolean, log?: Function}} [opts]
- * @returns {Promise<boolean>}
  */
 export async function ensureEnglishSubtitlesActive(
   video,
@@ -419,7 +467,7 @@ export async function ensureEnglishSubtitlesActive(
   }
 
   const docEl = typeof document !== 'undefined' ? document.documentElement : null;
-  if (docEl) docEl.classList.add('max-vietsub-silent-dialog');
+  if (docEl) docEl.classList.add('max-subtitles-silent-dialog');
 
   try {
     btn.click();
@@ -436,13 +484,13 @@ export async function ensureEnglishSubtitlesActive(
     }
 
     await sleep(100);
-    const close = container.querySelector('button[aria-label*="Close" i], button[aria-label*="Đóng" i], [data-testid*="close" i]');
+    const close = findCloseDialogButton(container, btn);
     if (close) close.click();
     else if (!option) btn.click();
   } catch (err) {
     log('auto-enable: error', String(err));
   } finally {
-    if (docEl) setTimeout(() => docEl.classList.remove('max-vietsub-silent-dialog'), 300);
+    if (docEl) setTimeout(() => docEl.classList.remove('max-subtitles-silent-dialog'), 300);
   }
 
   return activateEnglishTextTrack(video);

@@ -1,12 +1,13 @@
 {
   "name": "max-subtitles",
-  "version": "1.0.1",
-  "description": "Customizable subtitles and live translation for HBO Max and Max.com",
+  "version": "1.1.0",
+  "description": "Clean translated and dual subtitles in 16 languages for HBO Max and Max.com",
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",
     "test:e2e": "node scripts/e2e-login-test.js",
     "build": "python3 scripts/package.py",
+    "assets": "python3 scripts/generate-store-assets.py",
     "cws:upload": "node scripts/cws-publish-v2.js --upload",
     "cws:status": "node scripts/cws-publish-v2.js --status",
     "cws:publish": "node scripts/cws-publish-v2.js --publish"
@@ -16,7 +17,8 @@
     "hbomax",
     "max",
     "subtitles",
-    "vietnamese",
+    "dual-subtitles",
+    "bilingual",
     "translation",
     "chrome-extension"
   ],

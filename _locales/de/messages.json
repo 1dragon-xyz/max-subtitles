@@ -1,0 +1,98 @@
+{
+  "extName": {
+    "message": "Max Subtitles — Dual-Untertitel"
+  },
+  "extDescription": {
+    "message": "Übersetzte und zweisprachige Untertitel in 16 Sprachen für HBO Max und Max.com. Ohne Login, lokaler Replay-Cache."
+  },
+  "actionTitle": {
+    "message": "Max Subtitles"
+  },
+  "statusActive": {
+    "message": "Aktiv"
+  },
+  "statusPaused": {
+    "message": "Pausiert"
+  },
+  "statusWaiting": {
+    "message": "Bereit auf Max"
+  },
+  "toggleAria": {
+    "message": "Untertitel aktivieren"
+  },
+  "stageLabel": {
+    "message": "Kinovorschau"
+  },
+  "stagePaused": {
+    "message": "Untertitel pausiert"
+  },
+  "labelLanguage": {
+    "message": "Zielsprache"
+  },
+  "labelMode": {
+    "message": "Ansicht"
+  },
+  "modeTranslated": {
+    "message": "Übersetzt"
+  },
+  "modeDual": {
+    "message": "Dual"
+  },
+  "labelSize": {
+    "message": "Größe"
+  },
+  "sizeS": {
+    "message": "S"
+  },
+  "sizeM": {
+    "message": "M"
+  },
+  "sizeL": {
+    "message": "L"
+  },
+  "sizeXL": {
+    "message": "XL"
+  },
+  "labelBackdrop": {
+    "message": "Hintergrund"
+  },
+  "backdropOff": {
+    "message": "Aus"
+  },
+  "backdropSoft": {
+    "message": "Leicht"
+  },
+  "backdropCinema": {
+    "message": "Kino"
+  },
+  "backdropSolid": {
+    "message": "Deckend"
+  },
+  "labelLift": {
+    "message": "Position"
+  },
+  "liftLow": {
+    "message": "Tief"
+  },
+  "liftMid": {
+    "message": "Mitte"
+  },
+  "liftHigh": {
+    "message": "Hoch"
+  },
+  "hotkeyHint": {
+    "message": "Umschalten"
+  },
+  "diagCopy": {
+    "message": "Diagnose"
+  },
+  "diagCopied": {
+    "message": "Kopiert"
+  },
+  "diagTitle": {
+    "message": "Anonymen Status kopieren (ohne Titel oder Kontodaten)"
+  },
+  "diagOpenMax": {
+    "message": "Max öffnen zum Start"
+  }
+}

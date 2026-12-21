@@ -1,0 +1,98 @@
+{
+  "extName": {
+    "message": "Max Subtitles — 双语实时字幕"
+  },
+  "extDescription": {
+    "message": "为 HBO Max 和 Max.com 提供 16 种语言的清晰翻译与双语字幕。无需登录，本地回放缓存即时显示。"
+  },
+  "actionTitle": {
+    "message": "Max Subtitles"
+  },
+  "statusActive": {
+    "message": "已开启"
+  },
+  "statusPaused": {
+    "message": "已暂停"
+  },
+  "statusWaiting": {
+    "message": "已在 Max 就绪"
+  },
+  "toggleAria": {
+    "message": "开启或关闭字幕"
+  },
+  "stageLabel": {
+    "message": "影院字幕预览"
+  },
+  "stagePaused": {
+    "message": "字幕已暂停"
+  },
+  "labelLanguage": {
+    "message": "目标语言"
+  },
+  "labelMode": {
+    "message": "显示模式"
+  },
+  "modeTranslated": {
+    "message": "单语翻译"
+  },
+  "modeDual": {
+    "message": "双语字幕"
+  },
+  "labelSize": {
+    "message": "字号"
+  },
+  "sizeS": {
+    "message": "小"
+  },
+  "sizeM": {
+    "message": "中"
+  },
+  "sizeL": {
+    "message": "大"
+  },
+  "sizeXL": {
+    "message": "特大"
+  },
+  "labelBackdrop": {
+    "message": "背景"
+  },
+  "backdropOff": {
+    "message": "无"
+  },
+  "backdropSoft": {
+    "message": "浅色"
+  },
+  "backdropCinema": {
+    "message": "影院"
+  },
+  "backdropSolid": {
+    "message": "纯黑"
+  },
+  "labelLift": {
+    "message": "位置"
+  },
+  "liftLow": {
+    "message": "低"
+  },
+  "liftMid": {
+    "message": "中"
+  },
+  "liftHigh": {
+    "message": "高"
+  },
+  "hotkeyHint": {
+    "message": "快捷开关"
+  },
+  "diagCopy": {
+    "message": "诊断信息"
+  },
+  "diagCopied": {
+    "message": "已复制"
+  },
+  "diagTitle": {
+    "message": "复制匿名状态快照（不含片名或账号信息）"
+  },
+  "diagOpenMax": {
+    "message": "打开 Max 自动挂载"
+  }
+}

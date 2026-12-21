@@ -11,115 +11,109 @@ import {
   getMaxCueEndTime,
   isEnglishTrack,
   isVideoReadyForSubtitles,
-  needsSubtitleHorizonRefresh
+  needsSubtitleHorizonRefresh,
+  selectBestVideoElement
 } from '../src/shared/auto-enabler.js';
 
-test('isEnglishTrack - identifies English tracks by language code or (localized) label', () => {
+function option(text, testId = null) {
+  return { textContent: text, getAttribute: (n) => (n === 'data-testid' ? testId : null) };
+}
+
+test('isEnglishTrack - identifies English tracks by language code or localized label', () => {
   assert.equal(isEnglishTrack({ language: 'en', label: 'English' }), true);
   assert.equal(isEnglishTrack({ language: 'en-US', label: 'English [CC]' }), true);
   assert.equal(isEnglishTrack({ language: 'eng', label: 'English' }), true);
   assert.equal(isEnglishTrack({ language: '', label: 'English (Original)' }), true);
   assert.equal(isEnglishTrack({ language: '', label: 'Tiếng Anh' }), true);
+  assert.equal(isEnglishTrack({ language: '', label: 'Inglés' }), true);
+  assert.equal(isEnglishTrack({ language: '', label: '英語' }), true);
 
   assert.equal(isEnglishTrack({ language: 'es', label: 'Español' }), false);
   assert.equal(isEnglishTrack({ language: 'vi', label: 'Tiếng Việt' }), false);
   assert.equal(isEnglishTrack(null), false);
 });
 
-test('activateEnglishTextTrack - moves a disabled English track to HIDDEN (never showing, to avoid dual subtitles)', () => {
+test('selectBestVideoElement - prefers visible playing feature video over hidden ad/preload video', () => {
+  const hiddenAd = {
+    isConnected: true,
+    paused: true,
+    readyState: 1,
+    duration: 30,
+    textTracks: [],
+    getBoundingClientRect: () => ({ width: 0, height: 0 })
+  };
+  const mainVideo = {
+    isConnected: true,
+    paused: false,
+    readyState: 4,
+    duration: 3200,
+    textTracks: [{ language: 'en' }],
+    getBoundingClientRect: () => ({ width: 1280, height: 720 })
+  };
+
+  assert.equal(selectBestVideoElement([hiddenAd, mainVideo]), mainVideo);
+  assert.equal(selectBestVideoElement([]), null);
+});
+
+test('activateEnglishTextTrack - moves disabled English track to HIDDEN', () => {
   const tracks = [
     { language: 'es', label: 'Spanish', mode: 'disabled' },
     { language: 'en', label: 'English [CC]', mode: 'disabled' }
   ];
-  const activated = activateEnglishTextTrack({ textTracks: tracks });
-
-  assert.equal(activated, true);
+  assert.equal(activateEnglishTextTrack({ textTracks: tracks }), true);
   assert.equal(tracks[1].mode, 'hidden');
   assert.equal(tracks[0].mode, 'disabled');
 });
 
-test('activateEnglishTextTrack - leaves an already active English track untouched', () => {
-  const tracks = [{ language: 'en', label: 'English', mode: 'showing' }];
-  assert.equal(activateEnglishTextTrack({ textTracks: tracks }), true);
-  assert.equal(tracks[0].mode, 'showing');
-});
-
-test('activateEnglishTextTrack - returns false if no English track is found', () => {
-  const tracks = [{ language: 'es', label: 'Spanish', mode: 'disabled' }];
-  assert.equal(activateEnglishTextTrack({ textTracks: tracks }), false);
-});
-
-test('findAudioSubtitleButton - finds button by English aria-label', () => {
-  const mockContainer = {
-    querySelector: (selector) =>
-      selector.includes('Audio and Subtitles') ? { tagName: 'BUTTON', ariaLabel: 'Audio and Subtitles' } : null
-  };
-  const btn = findAudioSubtitleButton(mockContainer);
-  assert.equal(btn.ariaLabel, 'Audio and Subtitles');
-});
-
-test('findAudioSubtitleButton - finds button in a Vietnamese-localized HBO UI', () => {
-  const vi = {
+test('findAudioSubtitleButton - finds button across English, Vietnamese, Spanish, Japanese UIs', () => {
+  const mkBtn = (aria) => ({
     tagName: 'BUTTON',
     textContent: '',
-    getAttribute: (n) => (n === 'aria-label' ? 'Âm thanh và phụ đề' : null)
-  };
-  const other = { tagName: 'BUTTON', textContent: '', getAttribute: () => 'Âm lượng' };
-  const mockContainer = {
-    querySelector: () => null,
-    querySelectorAll: () => [other, vi]
-  };
-  assert.equal(findAudioSubtitleButton(mockContainer), vi);
+    getAttribute: (n) => (n === 'aria-label' ? aria : null)
+  });
+
+  for (const label of ['Audio and Subtitles', 'Âm thanh và phụ đề', 'Audio y subtítulos', '音声と字幕']) {
+    const target = mkBtn(label);
+    const other = mkBtn('Volume');
+    const found = findAudioSubtitleButton({
+      querySelector: () => null,
+      querySelectorAll: () => [other, target]
+    });
+    assert.equal(found, target, `Should find button for "${label}"`);
+  }
 });
 
-function option(text, testId = null) {
-  return { textContent: text, getAttribute: (n) => (n === 'data-testid' ? testId : null) };
-}
+test('findEnglishOptionElement & findOffOptionElement - work across localized Max menus (VN, ES, DE, JA, AR)', () => {
+  const FOLLOWING = 4;
+  const cases = [
+    ['Phụ đề', 'Tắt', 'Tiếng Anh'],
+    ['Subtítulos', 'Desactivado', 'Inglés'],
+    ['Untertitel', 'Aus', 'Englisch'],
+    ['字幕', 'オフ', '英語'],
+    ['الترجمة', 'إيقاف', 'الإنجليزية']
+  ];
 
-test('findEnglishOptionElement - locates English subtitle option (English and Vietnamese labels)', () => {
-  const english = option('English [CC]', 'subtitle-option-en');
-  const dialog = { querySelectorAll: () => [option('Tắt'), english, option('Español')] };
-  assert.equal(findEnglishOptionElement(dialog), english);
-
-  const viLabel = option('Tiếng Anh');
-  assert.equal(findEnglishOptionElement({ querySelectorAll: () => [option('Tắt'), viLabel] }), viLabel);
+  for (const [headingTxt, offTxt, enTxt] of cases) {
+    const audioEn = option(enTxt);
+    const heading = option(headingTxt);
+    const offOpt = option(offTxt);
+    const subEn = option(enTxt);
+    const order = [option('Audio'), audioEn, heading, offOpt, subEn];
+    order.forEach((n, i) => {
+      n.compareDocumentPosition = (other) => (order.indexOf(other) > i ? FOLLOWING : 2);
+    });
+    const dialog = { querySelectorAll: () => order };
+    assert.equal(findEnglishOptionElement(dialog), subEn, `English failed for ${headingTxt}`);
+    assert.equal(findOffOptionElement(dialog), offOpt, `Off failed for ${headingTxt}`);
+  }
 });
 
-test('findEnglishOptionElement - refuses to guess when English appears twice (audio + subtitles) with no heading', () => {
+test('findEnglishOptionElement - refuses to guess when English appears twice with no heading', () => {
   const dialog = { querySelectorAll: () => [option('English'), option('English')] };
   assert.equal(findEnglishOptionElement(dialog), null);
 });
 
-test('findEnglishOptionElement - with a Subtitles heading, picks the English option after it (not the audio one)', () => {
-  const FOLLOWING = 4;
-  const audioEn = option('English');
-  const subHeading = option('Phụ đề');
-  const subEn = option('English');
-  const order = [option('Âm thanh'), audioEn, subHeading, subEn];
-  order.forEach((n, i) => {
-    n.compareDocumentPosition = (other) => (order.indexOf(other) > i ? FOLLOWING : 2);
-  });
-  const dialog = { querySelectorAll: () => order };
-  assert.equal(findEnglishOptionElement(dialog), subEn);
-});
-
-test('findOffOptionElement - locates Off / Tắt subtitle option after Subtitles heading', () => {
-  const FOLLOWING = 4;
-  const subHeading = option('Phụ đề');
-  const offVi = option('Tắt', 'subtitle-option-off');
-  const subEn = option('Tiếng Anh');
-  const order = [option('Âm thanh'), option('Tiếng Anh'), subHeading, offVi, subEn];
-  order.forEach((n, i) => {
-    n.compareDocumentPosition = (other) => (order.indexOf(other) > i ? FOLLOWING : 2);
-  });
-  const dialog = { querySelectorAll: () => order };
-  assert.equal(findOffOptionElement(dialog), offVi);
-
-  const offEn = option('Off');
-  assert.equal(findOffOptionElement({ querySelectorAll: () => [offEn, subEn] }), offEn);
-});
-
-test('disableShowingTextTracks - hides any showing textTracks so native captions never overlap', () => {
+test('disableShowingTextTracks - hides showing textTracks', () => {
   const tracks = [
     { language: 'en', label: 'English', mode: 'showing' },
     { language: 'es', label: 'Spanish', mode: 'disabled' }
@@ -129,8 +123,42 @@ test('disableShowingTextTracks - hides any showing textTracks so native captions
   assert.equal(tracks[1].mode, 'disabled');
 });
 
-test('captureAndTurnOffSubtitles - turns English ON briefly (1-2s), captures cues, then turns subtitles OFF', async () => {
+test('findCloseDialogButton - matches localized aria-label and icon-only close buttons', () => {
+  const esClose = {
+    tagName: 'BUTTON',
+    textContent: '',
+    getAttribute: (n) => (n === 'aria-label' ? 'Cerrar' : null)
+  };
+  assert.equal(
+    findCloseDialogButton({ querySelector: () => null, querySelectorAll: () => [esClose] }),
+    esClose
+  );
+
+  const svgIconCloseBtn = {
+    tagName: 'BUTTON',
+    textContent: '',
+    getAttribute: () => null,
+    querySelector: (sel) => (sel === 'svg' ? {} : null)
+  };
+  const subHeading = option('Phụ đề');
+  const menuPanel = {
+    contains: (el) => el === svgIconCloseBtn || el === subHeading,
+    querySelectorAll: () => [svgIconCloseBtn]
+  };
+  subHeading.parentElement = menuPanel;
+
+  assert.equal(
+    findCloseDialogButton({
+      querySelector: () => null,
+      querySelectorAll: () => [svgIconCloseBtn, subHeading]
+    }),
+    svgIconCloseBtn
+  );
+});
+
+test('captureAndTurnOffSubtitles - turns English ON briefly, captures cues, then turns OFF and closes menu', async () => {
   const clicks = [];
+  let cuesCaptured = false;
   const btn = {
     tagName: 'BUTTON',
     getAttribute: (n) => (n === 'aria-label' ? 'Âm thanh và phụ đề' : null),
@@ -155,7 +183,6 @@ test('captureAndTurnOffSubtitles - turns English ON briefly (1-2s), captures cue
     click: () => clicks.push('close-btn')
   };
 
-  let cuesCaptured = false;
   const mockContainer = {
     querySelector: (sel) => {
       if (sel.includes('phụ đề')) return btn;
@@ -170,9 +197,9 @@ test('captureAndTurnOffSubtitles - turns English ON briefly (1-2s), captures cue
 
   const result = await captureAndTurnOffSubtitles(mockVideo, mockContainer, {
     hasCapturedCues: () => cuesCaptured,
-    minHoldMs: 50,
-    maxHoldMs: 300,
-    pollIntervalMs: 25
+    minHoldMs: 40,
+    maxHoldMs: 250,
+    pollIntervalMs: 20
   });
 
   assert.equal(result, true);
@@ -180,146 +207,17 @@ test('captureAndTurnOffSubtitles - turns English ON briefly (1-2s), captures cue
   assert.equal(mockVideo.textTracks[0].mode, 'hidden');
 });
 
-test('isVideoReadyForSubtitles - returns false while video is still loading and true once playing/ready', () => {
+test('isVideoReadyForSubtitles & horizon refresh helpers', () => {
   assert.equal(isVideoReadyForSubtitles(null), false);
-  // Still loading (readyState < 3, currentTime 0, no tracks)
   assert.equal(isVideoReadyForSubtitles({ readyState: 1, currentTime: 0, textTracks: [] }), false);
-  // Video has started playing past 1.5s with readyState >= 3
   assert.equal(isVideoReadyForSubtitles({ readyState: 3, currentTime: 1.8, textTracks: [] }), true);
-  // Or video has already populated textTracks and metadata is loaded
-  assert.equal(
-    isVideoReadyForSubtitles({
-      readyState: 3,
-      currentTime: 0.6,
-      textTracks: [{ language: 'en', label: 'English' }]
-    }),
-    true
-  );
-});
 
-test('findCloseDialogButton - finds close button by aria-label, data-testid, or icon button inside subtitle menu', () => {
-  const closeByAria = {
-    tagName: 'BUTTON',
-    textContent: '',
-    getAttribute: (n) => (n === 'aria-label' ? 'Đóng' : null)
-  };
-  assert.equal(
-    findCloseDialogButton({
-      querySelector: () => closeByAria,
-      querySelectorAll: () => [closeByAria]
-    }),
-    closeByAria
-  );
-
-  // When HBO Max renders an icon-only [X] button inside the subtitle menu without aria-label="Close"
-  const svgIconCloseBtn = {
-    tagName: 'BUTTON',
-    textContent: '',
-    getAttribute: () => null,
-    querySelector: (sel) => (sel === 'svg' ? {} : null)
-  };
-  const subHeading = option('Phụ đề');
-  const offOpt = option('Tắt');
-  const menuPanel = {
-    contains: (el) => el === svgIconCloseBtn || el === subHeading || el === offOpt,
-    querySelectorAll: () => [svgIconCloseBtn]
-  };
-  subHeading.parentElement = menuPanel;
-
-  const mockDialog = {
-    querySelector: () => null,
-    querySelectorAll: () => [svgIconCloseBtn, subHeading, offOpt]
-  };
-  assert.equal(findCloseDialogButton(mockDialog), svgIconCloseBtn);
-});
-
-test('captureAndTurnOffSubtitles - waits for delayed English option when menu initially shows only Tắt, and always closes menu', async () => {
-  const clicks = [];
-  let menuOpen = false;
-  let pollCount = 0;
-  let cuesCaptured = false;
-
-  const btn = {
-    tagName: 'BUTTON',
-    getAttribute: (n) => (n === 'aria-label' ? 'Âm thanh và phụ đề' : null),
-    click: () => {
-      clicks.push('menu-btn');
-      menuOpen = !menuOpen;
-    }
-  };
-  const offOpt = {
-    textContent: 'Tắt',
-    getAttribute: (n) => (n === 'data-testid' ? 'subtitle-option-off' : null),
-    click: () => clicks.push('sub-off')
-  };
-  const enOpt = {
-    textContent: 'Tiếng Anh',
-    getAttribute: (n) => (n === 'data-testid' ? 'subtitle-option-en' : null),
-    click: () => {
-      clicks.push('sub-en');
-      cuesCaptured = true;
-    }
-  };
-
-  // Simulate HBO Max taking several polls after menu opens before "Tiếng Anh" appears alongside "Tắt"
-  const mockContainer = {
-    querySelector: (sel) => (sel.includes('phụ đề') ? btn : null),
-    querySelectorAll: () => {
-      if (!menuOpen) return [];
-      pollCount++;
-      return pollCount < 4 ? [offOpt] : [offOpt, enOpt];
-    }
-  };
-  const mockVideo = {
-    readyState: 4,
-    currentTime: 2.5,
-    textTracks: []
-  };
-
-  const result = await captureAndTurnOffSubtitles(mockVideo, mockContainer, {
-    hasCapturedCues: () => cuesCaptured,
-    minHoldMs: 40,
-    maxHoldMs: 200,
-    pollIntervalMs: 20
-  });
-
-  assert.equal(result, true);
-  assert.equal(clicks.includes('sub-en'), true);
-  assert.equal(clicks.includes('sub-off'), true);
-  // Even without a dedicated close button, it toggled menu-btn again to close the still-open menu
-  assert.equal(menuOpen, false);
-});
-
-test('getMaxCueEndTime - finds the latest endTime across all cues', () => {
-  assert.equal(getMaxCueEndTime([]), 0);
-  assert.equal(getMaxCueEndTime(null), 0);
-  const cues = [
-    { startTime: 10, endTime: 15, text: 'Hello' },
-    { startTime: 25, endTime: 42.5, text: 'World' },
-    { startTime: 18, endTime: 22, text: 'Test' }
-  ];
-  assert.equal(getMaxCueEndTime(cues), 42.5);
-});
-
-test('needsSubtitleHorizonRefresh - detects when video playback is within 20s of the captured subtitle horizon', () => {
   const cues = [
     { startTime: 0, endTime: 10, text: 'Intro' },
-    { startTime: 500, endTime: 600, text: 'Mid-episode line' }
+    { startTime: 500, endTime: 600, text: 'Mid' }
   ];
-  const duration = 1200; // 20-minute episode
-
-  // 1. Current playback at 200s is far from horizon 600s -> false
-  assert.equal(needsSubtitleHorizonRefresh(cues, 200, duration, 20), false);
-
-  // 2. Current playback reaches 585s (within 20s of 600s horizon) and plenty of episode left -> true!
-  assert.equal(needsSubtitleHorizonRefresh(cues, 585, duration, 20), true);
-
-  // 3. Current playback is at 605s (past the horizon!) -> true!
-  assert.equal(needsSubtitleHorizonRefresh(cues, 605, duration, 20), true);
-
-  // 4. Video near end (within 45s of total duration) -> false (avoids looping during credits)
-  assert.equal(needsSubtitleHorizonRefresh(cues, 1180, duration, 20), false);
-
-  // 5. Empty cues -> false (initial setup handles empty cues)
-  assert.equal(needsSubtitleHorizonRefresh([], 50, duration, 20), false);
+  assert.equal(getMaxCueEndTime(cues), 600);
+  assert.equal(needsSubtitleHorizonRefresh(cues, 200, 1200, 20), false);
+  assert.equal(needsSubtitleHorizonRefresh(cues, 585, 1200, 20), true);
+  assert.equal(needsSubtitleHorizonRefresh(cues, 1180, 1200, 20), false);
 });

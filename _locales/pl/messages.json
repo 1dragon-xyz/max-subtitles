@@ -1,0 +1,98 @@
+{
+  "extName": {
+    "message": "Max Subtitles — Podwójne napisy"
+  },
+  "extDescription": {
+    "message": "Tłumaczone i podwójne napisy w 16 językach dla HBO Max i Max.com. Bez logowania, z lokalną pamięcią podręczną."
+  },
+  "actionTitle": {
+    "message": "Max Subtitles"
+  },
+  "statusActive": {
+    "message": "Aktywne"
+  },
+  "statusPaused": {
+    "message": "Wstrzymane"
+  },
+  "statusWaiting": {
+    "message": "Gotowe na Max"
+  },
+  "toggleAria": {
+    "message": "Włącz napisy"
+  },
+  "stageLabel": {
+    "message": "Podgląd kinowy"
+  },
+  "stagePaused": {
+    "message": "Napisy wstrzymane"
+  },
+  "labelLanguage": {
+    "message": "Język napisów"
+  },
+  "labelMode": {
+    "message": "Tryb"
+  },
+  "modeTranslated": {
+    "message": "Tłumaczenie"
+  },
+  "modeDual": {
+    "message": "Podwójne"
+  },
+  "labelSize": {
+    "message": "Rozmiar"
+  },
+  "sizeS": {
+    "message": "S"
+  },
+  "sizeM": {
+    "message": "M"
+  },
+  "sizeL": {
+    "message": "L"
+  },
+  "sizeXL": {
+    "message": "XL"
+  },
+  "labelBackdrop": {
+    "message": "Tło"
+  },
+  "backdropOff": {
+    "message": "Brak"
+  },
+  "backdropSoft": {
+    "message": "Lekkie"
+  },
+  "backdropCinema": {
+    "message": "Kino"
+  },
+  "backdropSolid": {
+    "message": "Pełne"
+  },
+  "labelLift": {
+    "message": "Pozycja"
+  },
+  "liftLow": {
+    "message": "Nisko"
+  },
+  "liftMid": {
+    "message": "Środek"
+  },
+  "liftHigh": {
+    "message": "Wysoko"
+  },
+  "hotkeyHint": {
+    "message": "Przełącz"
+  },
+  "diagCopy": {
+    "message": "Diagnostyka"
+  },
+  "diagCopied": {
+    "message": "Skopiowano"
+  },
+  "diagTitle": {
+    "message": "Kopiuj anonimowy status (bez tytułów i danych konta)"
+  },
+  "diagOpenMax": {
+    "message": "Otwórz Max, aby użyć"
+  }
+}

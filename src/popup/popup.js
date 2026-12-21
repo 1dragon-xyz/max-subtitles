@@ -1,137 +1,339 @@
-// Max VietSub - Popup Controller
-document.addEventListener('DOMContentLoaded', async () => {
+import {
+  SAMPLE_ORIGINAL_CUE,
+  SUPPORTED_LANGUAGES,
+  getDefaultSettings,
+  getLanguageMeta,
+  normalizeSettings
+} from '../shared/languages.js';
+import {
+  formatBackdropColor,
+  formatDualSubtitleHtml
+} from '../shared/overlay-helper.js';
+
+/**
+ * Resolves a localized string from chrome.i18n with graceful fallback for
+ * standalone browser preview/tests.
+ */
+function msg(key, fallback) {
+  if (typeof chrome !== 'undefined' && chrome.i18n && typeof chrome.i18n.getMessage === 'function') {
+    const translated = chrome.i18n.getMessage(key);
+    if (translated) return translated;
+  }
+  return fallback;
+}
+
+function hydrateI18n() {
+  if (typeof chrome !== 'undefined' && chrome.i18n && typeof chrome.i18n.getUILanguage === 'function') {
+    const uiLang = chrome.i18n.getUILanguage();
+    if (uiLang) {
+      document.documentElement.lang = uiLang;
+      if (uiLang.toLowerCase().startsWith('ar')) {
+        document.documentElement.dir = 'rtl';
+      }
+    }
+  }
+
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.getAttribute('data-i18n');
+    const text = msg(key, el.textContent);
+    if (text) el.textContent = text;
+  });
+
+  document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+    const key = el.getAttribute('data-i18n-aria');
+    const text = msg(key, el.getAttribute('aria-label') || '');
+    if (text) el.setAttribute('aria-label', text);
+  });
+
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+    const key = el.getAttribute('data-i18n-title');
+    const text = msg(key, el.getAttribute('title') || '');
+    if (text) el.setAttribute('title', text);
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  hydrateI18n();
+
   const toggleEnabled = document.getElementById('toggle-enabled');
-  const fontSizeInput = document.getElementById('font-size');
-  const fontSizeValue = document.getElementById('font-size-value');
-  const previewText = document.getElementById('preview-text');
   const statusIndicator = document.getElementById('status-indicator');
   const statusText = document.getElementById('status-text');
-  const presetButtons = document.querySelectorAll('.preset-btn');
+  const cinemaStage = document.getElementById('cinema-stage');
+  const stageCueAnchor = document.getElementById('stage-cue-anchor');
+  const previewText = document.getElementById('preview-text');
+  const stagePausedNote = document.getElementById('stage-paused-note');
+  const targetLangSelect = document.getElementById('target-lang');
+  const modeGroup = document.getElementById('mode-group');
+  const modeButtons = Array.from(document.querySelectorAll('.segment-btn'));
+  const fontSizeInput = document.getElementById('font-size');
+  const fontSizeValue = document.getElementById('font-size-value');
+  const presetButtons = Array.from(document.querySelectorAll('.preset-btn'));
+  const backdropButtons = Array.from(document.querySelectorAll('.backdrop-btn'));
+  const liftButtons = Array.from(document.querySelectorAll('.lift-btn'));
+  const diagBtn = document.getElementById('btn-diagnostics');
+  const versionLabel = document.getElementById('version-label');
 
-  // Default configuration
-  const defaultSettings = {
-    enabled: true,
-    fontSize: 24
-  };
-
-  // Safe chrome storage accessor
-  const storage = (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync)
-    ? chrome.storage.sync
-    : (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local)
-      ? chrome.storage.local
-      : null;
-
-  // Load saved settings
-  async function loadSettings() {
-    if (storage) {
-      storage.get(defaultSettings, (items) => {
-        applySettingsToUI(items);
-      });
-    } else {
-      applySettingsToUI(defaultSettings);
+  // Populate 16 curated languages with native script + English reference
+  if (targetLangSelect) {
+    targetLangSelect.innerHTML = '';
+    for (const lang of SUPPORTED_LANGUAGES) {
+      const opt = document.createElement('option');
+      opt.value = lang.code;
+      opt.textContent =
+        lang.nativeName === lang.englishName
+          ? lang.nativeName
+          : `${lang.nativeName} · ${lang.englishName}`;
+      targetLangSelect.appendChild(opt);
     }
   }
 
-  // Update UI components
-  function applySettingsToUI(settings) {
-    const isEnabled = settings.enabled !== false;
-    const size = Number(settings.fontSize) || 24;
+  if (versionLabel && typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) {
+    versionLabel.textContent = `v${chrome.runtime.getManifest().version}`;
+  }
 
-    if (toggleEnabled) {
-      toggleEnabled.checked = isEnabled;
-    }
+  const storage =
+    typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync
+      ? chrome.storage.sync
+      : typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local
+        ? chrome.storage.local
+        : null;
 
-    if (fontSizeInput) {
-      fontSizeInput.value = size;
-    }
+  let currentSettings = getDefaultSettings();
 
-    if (fontSizeValue) {
-      fontSizeValue.textContent = `${size}px`;
-    }
+  function updateSliderFill(size) {
+    if (!fontSizeInput) return;
+    const min = Number(fontSizeInput.min) || 16;
+    const max = Number(fontSizeInput.max) || 44;
+    const pct = Math.max(0, Math.min(100, ((size - min) / (max - min)) * 100));
+    fontSizeInput.style.setProperty('--slider-pct', `${pct.toFixed(1)}%`);
+  }
 
-    if (previewText) {
-      previewText.style.fontSize = `${Math.min(size, 26)}px`;
-      previewText.style.display = isEnabled ? 'inline-block' : 'none';
-    }
+  function applySettingsToUI(rawSettings) {
+    const s = normalizeSettings(rawSettings);
+    currentSettings = s;
+
+    if (toggleEnabled) toggleEnabled.checked = s.enabled;
+    if (targetLangSelect) targetLangSelect.value = s.targetLang;
 
     if (statusIndicator && statusText) {
-      if (isEnabled) {
-        statusIndicator.classList.remove('disabled');
-        statusText.textContent = 'Đang bật';
-      } else {
-        statusIndicator.classList.add('disabled');
-        statusText.textContent = 'Tạm tắt';
-      }
+      statusIndicator.classList.toggle('disabled', !s.enabled);
+      statusText.textContent = s.enabled
+        ? msg('statusActive', 'Active')
+        : msg('statusPaused', 'Paused');
     }
 
-    // Update preset active class
-    presetButtons.forEach(btn => {
-      const btnSize = Number(btn.getAttribute('data-size'));
-      if (btnSize === size) {
-        btn.classList.add('active');
-      } else {
-        btn.classList.remove('active');
-      }
+    if (modeGroup) {
+      modeGroup.setAttribute('data-active', s.displayMode);
+    }
+    modeButtons.forEach((btn) => {
+      const isActive = btn.getAttribute('data-mode') === s.displayMode;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-checked', String(isActive));
     });
+
+    if (fontSizeInput) {
+      fontSizeInput.value = String(s.fontSize);
+      updateSliderFill(s.fontSize);
+    }
+    if (fontSizeValue) {
+      fontSizeValue.textContent = `${s.fontSize}px`;
+    }
+
+    presetButtons.forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.getAttribute('data-size')) === s.fontSize);
+    });
+
+    backdropButtons.forEach((btn) => {
+      btn.classList.toggle(
+        'active',
+        Math.abs(Number(btn.getAttribute('data-opacity')) - s.backdropOpacity) < 0.02
+      );
+    });
+
+    liftButtons.forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.getAttribute('data-offset')) === s.bottomOffset);
+    });
+
+    // Update live 16:9 Cinema Stage preview
+    if (cinemaStage && previewText) {
+      const langMeta = getLanguageMeta(s.targetLang);
+      const previewScalePx = Math.round(11 + ((s.fontSize - 16) / 28) * 7);
+
+      cinemaStage.classList.toggle('is-paused', !s.enabled);
+      cinemaStage.style.setProperty('--stage-sub-bg', formatBackdropColor(s.backdropOpacity));
+      if (s.backdropOpacity <= 0) {
+        cinemaStage.setAttribute('data-backdrop-off', 'true');
+      } else {
+        cinemaStage.removeAttribute('data-backdrop-off');
+      }
+
+      if (stageCueAnchor) {
+        const liftShiftPx = s.bottomOffset === 20 ? -18 : s.bottomOffset === 14 ? -9 : 0;
+        stageCueAnchor.style.setProperty('--stage-lift-y', `${liftShiftPx}px`);
+      }
+
+      previewText.style.fontSize = `${previewScalePx}px`;
+      previewText.innerHTML = formatDualSubtitleHtml(langMeta.sampleCue, SAMPLE_ORIGINAL_CUE, {
+        displayMode: s.displayMode,
+        targetLang: s.targetLang,
+        sourceLang: 'en'
+      });
+
+      if (stagePausedNote) {
+        stagePausedNote.hidden = s.enabled;
+      }
+    }
   }
 
-  // Save settings and notify content scripts
-  function saveSettings(settings) {
+  function commitSettings(partial) {
+    const next = normalizeSettings({ ...currentSettings, ...partial });
+    applySettingsToUI(next);
+
     if (storage) {
-      storage.set(settings, () => {
-        broadcastSettings(settings);
+      storage.set(next, () => {
+        broadcastSettings(next);
       });
     } else {
-      broadcastSettings(settings);
+      broadcastSettings(next);
     }
   }
 
-  // Send message to active HBO Max / Max tabs
   function broadcastSettings(settings) {
     if (typeof chrome === 'undefined' || !chrome.tabs) return;
-
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (tabs && tabs.length > 0) {
-        chrome.tabs.sendMessage(tabs[0].id, {
-          type: 'SETTINGS_CHANGED',
-          settings
-        }).catch(() => {
-          // Tab might not have content script injected (e.g. settings page)
-        });
+      if (tabs && tabs.length > 0 && tabs[0].id !== undefined) {
+        chrome.tabs
+          .sendMessage(tabs[0].id, {
+            type: 'SETTINGS_CHANGED',
+            settings
+          })
+          .catch(() => {});
       }
     });
   }
 
-  // Event listener: Toggle
+  // Query active tab for privacy-safe live hook status (optional; works without activeTab permission on Max tabs)
+  async function queryTabDiagnostics() {
+    const fallbackSnapshot = {
+      status: currentSettings.enabled ? 'open_max_tab' : 'paused',
+      targetLang: currentSettings.targetLang,
+      displayMode: currentSettings.displayMode,
+      fontSize: currentSettings.fontSize,
+      backdropOpacity: currentSettings.backdropOpacity,
+      bottomOffset: currentSettings.bottomOffset,
+      version:
+        typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest
+          ? chrome.runtime.getManifest().version
+          : '1.1.0'
+    };
+
+    if (typeof chrome === 'undefined' || !chrome.tabs) return fallbackSnapshot;
+
+    return new Promise((resolve) => {
+      try {
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+          if (!tabs || tabs.length === 0 || tabs[0].id === undefined) {
+            resolve(fallbackSnapshot);
+            return;
+          }
+          chrome.tabs.sendMessage(tabs[0].id, { type: 'GET_DIAGNOSTICS' }, (resp) => {
+            if (chrome.runtime && chrome.runtime.lastError) {
+              resolve(fallbackSnapshot);
+              return;
+            }
+            resolve(resp || fallbackSnapshot);
+          });
+        });
+      } catch (_) {
+        resolve(fallbackSnapshot);
+      }
+    });
+  }
+
+  // Event Listeners
   if (toggleEnabled) {
     toggleEnabled.addEventListener('change', () => {
-      const enabled = toggleEnabled.checked;
-      const fontSize = Number(fontSizeInput ? fontSizeInput.value : 24);
-      applySettingsToUI({ enabled, fontSize });
-      saveSettings({ enabled, fontSize });
+      commitSettings({ enabled: toggleEnabled.checked });
     });
   }
 
-  // Event listener: Slider
-  if (fontSizeInput) {
-    fontSizeInput.addEventListener('input', () => {
-      const size = Number(fontSizeInput.value);
-      const enabled = toggleEnabled ? toggleEnabled.checked : true;
-      applySettingsToUI({ enabled, fontSize: size });
-      saveSettings({ enabled, fontSize: size });
+  if (targetLangSelect) {
+    targetLangSelect.addEventListener('change', () => {
+      commitSettings({ targetLang: targetLangSelect.value });
     });
   }
 
-  // Event listeners: Presets
-  presetButtons.forEach(btn => {
+  modeButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
-      const size = Number(btn.getAttribute('data-size'));
-      const enabled = toggleEnabled ? toggleEnabled.checked : true;
-      applySettingsToUI({ enabled, fontSize: size });
-      saveSettings({ enabled, fontSize: size });
+      commitSettings({ displayMode: btn.getAttribute('data-mode') });
     });
   });
 
-  // Initial load
-  loadSettings();
+  if (fontSizeInput) {
+    fontSizeInput.addEventListener('input', () => {
+      commitSettings({ fontSize: Number(fontSizeInput.value) });
+    });
+  }
+
+  presetButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      commitSettings({ fontSize: Number(btn.getAttribute('data-size')) });
+    });
+  });
+
+  backdropButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      commitSettings({ backdropOpacity: Number(btn.getAttribute('data-opacity')) });
+    });
+  });
+
+  liftButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      commitSettings({ bottomOffset: Number(btn.getAttribute('data-offset')) });
+    });
+  });
+
+  if (diagBtn) {
+    diagBtn.addEventListener('click', async () => {
+      const snapshot = await queryTabDiagnostics();
+      const text = JSON.stringify(snapshot, null, 2);
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        }
+      } catch (_) {}
+      diagBtn.textContent = msg('diagCopied', 'Copied');
+      diagBtn.classList.add('is-copied');
+      setTimeout(() => {
+        diagBtn.textContent = msg('diagCopy', 'Diagnostics');
+        diagBtn.classList.remove('is-copied');
+      }, 1600);
+    });
+  }
+
+  // Initial load from storage (supports URL ?lang=&mode= overrides for deterministic preview capture)
+  const params = new URLSearchParams(window.location.search);
+  const urlOverrides = {};
+  if (params.has('lang')) urlOverrides.targetLang = params.get('lang');
+  if (params.has('mode')) urlOverrides.displayMode = params.get('mode');
+  if (params.has('size')) urlOverrides.fontSize = Number(params.get('size'));
+  if (params.has('opacity')) urlOverrides.backdropOpacity = Number(params.get('opacity'));
+  if (params.has('offset')) urlOverrides.bottomOffset = Number(params.get('offset'));
+
+  function finishInitialHydration(items) {
+    applySettingsToUI({ ...(items || {}), ...urlOverrides });
+    // Flush layout before re-enabling transitions so initial render opens cleanly settled
+    void document.body.offsetHeight;
+    requestAnimationFrame(() => {
+      document.body.classList.remove('is-hydrating');
+    });
+  }
+
+  if (storage) {
+    storage.get(null, (items) => {
+      finishInitialHydration(items);
+    });
+  } else {
+    finishInitialHydration(getDefaultSettings());
+  }
 });

@@ -1,0 +1,98 @@
+{
+  "extName": {
+    "message": "Max Subtitles — ترجمة مزدوجة وفورية"
+  },
+  "extDescription": {
+    "message": "ترجمة فورية ومزدوجة بـ 16 لغة لمنصة HBO Max وMax.com. بدون تسجيل دخول، مع ذاكرة محلية للإعادة الفورية."
+  },
+  "actionTitle": {
+    "message": "Max Subtitles"
+  },
+  "statusActive": {
+    "message": "مفعّل"
+  },
+  "statusPaused": {
+    "message": "متوقف"
+  },
+  "statusWaiting": {
+    "message": "جاهز على Max"
+  },
+  "toggleAria": {
+    "message": "تفعيل الترجمة"
+  },
+  "stageLabel": {
+    "message": "معاينة سينمائية"
+  },
+  "stagePaused": {
+    "message": "الترجمة متوقفة مؤقتاً"
+  },
+  "labelLanguage": {
+    "message": "لغة الترجمة"
+  },
+  "labelMode": {
+    "message": "وضع العرض"
+  },
+  "modeTranslated": {
+    "message": "مترجمة"
+  },
+  "modeDual": {
+    "message": "مزدوجة"
+  },
+  "labelSize": {
+    "message": "الحجم"
+  },
+  "sizeS": {
+    "message": "S"
+  },
+  "sizeM": {
+    "message": "M"
+  },
+  "sizeL": {
+    "message": "L"
+  },
+  "sizeXL": {
+    "message": "XL"
+  },
+  "labelBackdrop": {
+    "message": "الخلفية"
+  },
+  "backdropOff": {
+    "message": "بدون"
+  },
+  "backdropSoft": {
+    "message": "خفيفة"
+  },
+  "backdropCinema": {
+    "message": "سينما"
+  },
+  "backdropSolid": {
+    "message": "داكنة"
+  },
+  "labelLift": {
+    "message": "الموضع"
+  },
+  "liftLow": {
+    "message": "منخفض"
+  },
+  "liftMid": {
+    "message": "وسط"
+  },
+  "liftHigh": {
+    "message": "مرتفع"
+  },
+  "hotkeyHint": {
+    "message": "تبديل"
+  },
+  "diagCopy": {
+    "message": "التشخيص"
+  },
+  "diagCopied": {
+    "message": "تم النسخ"
+  },
+  "diagTitle": {
+    "message": "نسخ حالة فنية مجهولة (بدون أسماء أفلام أو بيانات حساب)"
+  },
+  "diagOpenMax": {
+    "message": "افتح Max للبدء"
+  }
+}
