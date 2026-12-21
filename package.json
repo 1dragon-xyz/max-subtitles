@@ -1,6 +1,6 @@
 {
   "name": "max-subtitles",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Customizable subtitles and live translation for HBO Max and Max.com",
   "type": "module",
   "scripts": {

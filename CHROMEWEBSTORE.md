@@ -115,3 +115,4 @@ https://github.com/1dragon-xyz/max-subtitles/blob/main/PRIVACY.md
 | Version | Date | Changes | Status |
 |---|---|---|---|
 | 1.0.0 | 2026-11-11 | Initial release: Clean subtitle overlay, adaptive 1-2s auto-hook, mid-video horizon refresh, CWS API v2 support | Draft |
+| 1.0.1 | 2026-12-21 | Canary release: indigo subtitle-bars icons, AA contrast CSS, clean runtime packaging, store assets, DESIGN.md | Canary |

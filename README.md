@@ -50,7 +50,7 @@ To build a clean, production-ready `.zip` archive for Chrome Web Store upload:
 npm run build
 ```
 
-This generates `dist/max-subtitles-v1.0.0.zip` containing only production runtime assets (`manifest.json`, `src/`, `icons/`, `LICENSE`, `PRIVACY.md`).
+This generates `dist/max-subtitles-v1.0.1.zip` containing only production runtime assets (`manifest.json`, `src/`, `icons/`, `LICENSE`, `PRIVACY.md`).
 
 ---
 
