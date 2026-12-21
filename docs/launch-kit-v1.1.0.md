@@ -77,7 +77,7 @@ Repo & 5-step install guide: https://github.com/1dragon-xyz/max-subtitles
 
 ## 3. 30s Editorial Launch Video Storyboard (Optional Promo Over Self-Created Footage)
 
-Built over copyright-free open-cinema footage (`assets/cinema/scene-noir.png` & `scene-amber.png` or self-recorded public-domain clip) via `open-capture` + `HyperFrames` (`-14 LUFS`, WCAG 1.2 `.vtt` captions, `16:9` + `9:16` safe zones `250px` top / `640px` bottom / `65px` left / `176px` right rail):
+Built over copyright-free open-cinema footage (`assets/cinema/scene-noir.jpg` & `scene-amber.jpg` or self-recorded public-domain clip) via `open-capture` + `HyperFrames` (`-14 LUFS`, WCAG 1.2 `.vtt` captions, `16:9` + `9:16` safe zones `250px` top / `640px` bottom / `65px` left / `176px` right rail):
 
 | # | Beat | Scale / Framing | Move | Cut | Length | VO / Caption (`<= 10` words) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
