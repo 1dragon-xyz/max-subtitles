@@ -4,50 +4,52 @@ on:
   push:
     branches:
       - main
+      - master
+      - 'feat/**'
       - 'feature/**'
+      - 'fix/**'
+      - 'release/**'
   pull_request:
     branches:
       - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test-and-validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
+          node-version: '22'
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
 
       - name: Validate JavaScript Syntax
         run: |
           for f in src/shared/*.js src/background/*.js src/content/*.js src/popup/*.js; do
-            node --check "$f"
+            [ -f "$f" ] && node --check "$f"
           done
 
       - name: Run Unit & Integration Tests
         run: npm test
 
-      - name: Test Production Packaging Build
-        run: |
-          npm run build
-          python3 -c "
-          import zipfile, os, sys
-          zip_files = [f for f in os.listdir('dist') if f.endswith('.zip')]
-          if not zip_files:
-              print('Error: No zip found in dist/', file=sys.stderr)
-              sys.exit(1)
-          z = zipfile.ZipFile(os.path.join('dist', zip_files[0]))
-          names = z.namelist()
-          assert 'manifest.json' in names, 'manifest.json missing at root'
-          assert 'src/background/service-worker.js' in names, 'service worker missing'
-          assert 'src/content/content.js' in names, 'content script missing'
-          print(f'Zip validation passed! Total files: {len(names)}')
-          "
+      - name: Build Reproducible Extension Package
+        run: npm run build
+
+      - name: Run Tier-1 Portable Release Gate
+        run: python3 scripts/release-gate.py --repo . --archetype chrome-ext
