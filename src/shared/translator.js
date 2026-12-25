@@ -214,7 +214,7 @@ export function createGoogleTranslateAdapter(config = {}) {
     /**
      * @param {string} text
      * @param {{ sourceLang?: string, targetLang?: string, isPrewarm?: boolean }} [opts]
-     * @returns {Promise<{ translatedText: string, cached: boolean, rateLimited: boolean }>}
+     * @returns {Promise<{ translatedText: string, cached: boolean, rateLimited: boolean, failed: boolean }>}
      */
     async translate(text, opts = {}) {
       const sourceLang = opts.sourceLang || 'auto';
@@ -222,7 +222,7 @@ export function createGoogleTranslateAdapter(config = {}) {
       const isPrewarm = opts.isPrewarm === true;
 
       if (shouldSkipTranslation(text, sourceLang, targetLang)) {
-        return { translatedText: text, cached: false, rateLimited: false };
+        return { translatedText: text, cached: false, rateLimited: false, failed: false };
       }
 
       const cacheKey = buildTranslationCacheKey(text, sourceLang, targetLang);
@@ -230,13 +230,13 @@ export function createGoogleTranslateAdapter(config = {}) {
       if (cache && typeof cache.has === 'function' && cache.has(cacheKey)) {
         const hit = cache.get(cacheKey);
         if (hit !== null && hit !== undefined) {
-          return { translatedText: hit, cached: true, rateLimited: false };
+          return { translatedText: hit, cached: true, rateLimited: false, failed: false };
         }
       }
 
       // During a 429 cooldown window, skip low-priority prewarm bursts to avoid IP throttling
       if (isPrewarm && nowFn() < cooldownUntil) {
-        return { translatedText: text, cached: false, rateLimited: true };
+        return { translatedText: text, cached: false, rateLimited: true, failed: false };
       }
 
       // Deduplicate identical concurrent in-flight requests
@@ -250,14 +250,14 @@ export function createGoogleTranslateAdapter(config = {}) {
           const response = await fetchFn(url);
 
           if (!response) {
-            return { translatedText: text, cached: false, rateLimited: false };
+            return { translatedText: text, cached: false, rateLimited: false, failed: true };
           }
           if (response.status === 429) {
             cooldownUntil = nowFn() + rateLimitCooldownMs;
-            return { translatedText: text, cached: false, rateLimited: true };
+            return { translatedText: text, cached: false, rateLimited: true, failed: false };
           }
           if (!response.ok) {
-            return { translatedText: text, cached: false, rateLimited: false };
+            return { translatedText: text, cached: false, rateLimited: false, failed: true };
           }
 
           const data = await response.json();
@@ -265,9 +265,9 @@ export function createGoogleTranslateAdapter(config = {}) {
           if (cache && typeof cache.set === 'function' && translated) {
             cache.set(cacheKey, translated);
           }
-          return { translatedText: translated || text, cached: false, rateLimited: false };
+          return { translatedText: translated || text, cached: false, rateLimited: false, failed: false };
         } catch (_) {
-          return { translatedText: text, cached: false, rateLimited: false };
+          return { translatedText: text, cached: false, rateLimited: false, failed: true };
         }
       }).finally(() => {
         inFlight.delete(cacheKey);

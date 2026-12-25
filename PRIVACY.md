@@ -1,6 +1,6 @@
 # Privacy Policy for Max Subtitles
 
-*Last updated: December 21, 2026*
+*Last updated: December 26, 2026*
 
 **Max Subtitles** ("the Extension") is an independent, open-source Chrome extension for displaying translated and dual subtitles on HBO Max (`hbomax.com` and `max.com`).
 

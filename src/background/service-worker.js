@@ -104,14 +104,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     translatorAdapter
       .translate(text, { sourceLang, targetLang, isPrewarm })
       .then((result) => {
-        if (!result.cached && !result.rateLimited) {
+        if (!result.cached && !result.rateLimited && !result.failed) {
           persistCacheDebounced();
         }
-        if (!isPrewarm) {
-          const now = Date.now();
-          if (now - lastTranslationTelemetryAt >= TRANSLATION_TELEMETRY_INTERVAL_MS) {
-            lastTranslationTelemetryAt = now;
-            recordTelemetry('subtitle_translation', 'uses');
+        if (result.failed) {
+          recordTelemetry('subtitle_translation', 'errors');
+        } else if (!isPrewarm) {
+          if (result.rateLimited) {
+            recordTelemetry('subtitle_translation', 'timeouts');
+          } else {
+            const now = Date.now();
+            if (now - lastTranslationTelemetryAt >= TRANSLATION_TELEMETRY_INTERVAL_MS) {
+              lastTranslationTelemetryAt = now;
+              recordTelemetry('subtitle_translation', 'uses');
+            }
           }
         }
         sendResponse({

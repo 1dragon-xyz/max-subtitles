@@ -233,16 +233,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
       return new Promise((resolve) => {
+        let settled = false;
+        const finish = (val) => {
+          if (settled) return;
+          settled = true;
+          resolve(val);
+        };
+        const fallback = () =>
+          recordLocalTelemetryEvent(localStore, { featureId, kind, version }).then(finish, () => finish(null));
         try {
-          chrome.runtime.sendMessage({ type: 'RECORD_TELEMETRY', featureId, kind }, (resp) => {
+          const ret = chrome.runtime.sendMessage({ type: 'RECORD_TELEMETRY', featureId, kind }, (resp) => {
             if (chrome.runtime && chrome.runtime.lastError) {
-              recordLocalTelemetryEvent(localStore, { featureId, kind, version }).then(resolve, () => resolve(null));
+              fallback();
               return;
             }
-            resolve(resp || { ok: true });
+            finish(resp || { ok: true });
           });
+          if (ret && typeof ret.then === 'function') {
+            ret.then((resp) => finish(resp || { ok: true }), fallback);
+          }
         } catch (_) {
-          recordLocalTelemetryEvent(localStore, { featureId, kind, version }).then(resolve, () => resolve(null));
+          fallback();
         }
       });
     }

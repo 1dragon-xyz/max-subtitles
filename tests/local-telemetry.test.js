@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   MAX_WEEKS,
   TELEMETRY_REPO,
@@ -522,5 +523,306 @@ test('features.json - registers core, vital_rare, and optional features with val
       const stat = await fs.stat(path.join(ROOT_DIR, relPath));
       assert.strictEqual(stat.isFile(), true, `Expected registered path to exist: ${relPath}`);
     }
+  }
+});
+
+test('local-telemetry storage wrappers - handle variadic callback-only chrome.storage.local bindings', async () => {
+  const backing = {};
+  const variadicStorage = {
+    get(...args) {
+      const [keys, cb] = args;
+      const out = {};
+      for (const k of Array.isArray(keys) ? keys : [keys]) {
+        if (k in backing) out[k] = structuredClone(backing[k]);
+      }
+      cb(out);
+    },
+    set(...args) {
+      const [items, cb] = args;
+      Object.assign(backing, structuredClone(items));
+      cb();
+    },
+    remove(...args) {
+      const [keys, cb] = args;
+      for (const k of Array.isArray(keys) ? keys : [keys]) {
+        delete backing[k];
+      }
+      cb();
+    }
+  };
+
+  assert.strictEqual(variadicStorage.get.length, 0);
+  const now = new Date('2026-12-26T06:30:00.000Z');
+  await recordLocalTelemetryEvent(variadicStorage, {
+    featureId: 'diagnostics_export',
+    kind: 'uses',
+    version: '1.1.0',
+    now
+  });
+  const read = await readLocalTelemetry(variadicStorage);
+  assert.strictEqual(read.weeks['2026-W52'].features.diagnostics_export.uses, 1);
+
+  const cleared = await clearLocalTelemetry(variadicStorage);
+  assert.strictEqual(cleared, true);
+  assert.strictEqual(TELEMETRY_STORAGE_KEY in backing, false);
+});
+
+test('service-worker runtime - records subtitle_translation errors on HTTP 500 and timeouts on HTTP 429', async () => {
+  const prevChrome = globalThis.chrome;
+  const prevFetch = globalThis.fetch;
+  const listeners = [];
+  const localStore = {};
+
+  globalThis.fetch = async (url) => {
+    const q = new URL(url).searchParams.get('q');
+    if (q === 'TRIGGER_500') return { ok: false, status: 500 };
+    if (q === 'TRIGGER_429') return { ok: false, status: 429 };
+    return { ok: true, status: 200, json: async () => [[['Xin chào', q]]] };
+  };
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: async (keys) => {
+          const out = {};
+          for (const k of Array.isArray(keys) ? keys : [keys]) {
+            if (k in localStore) out[k] = structuredClone(localStore[k]);
+          }
+          return out;
+        },
+        set: async (obj) => Object.assign(localStore, structuredClone(obj)),
+        remove: (_keys, cb) => {
+          if (typeof cb === 'function') cb();
+          return Promise.resolve();
+        }
+      }
+    },
+    runtime: {
+      getManifest: () => ({ version: '1.1.0' }),
+      onMessage: { addListener: (fn) => listeners.push(fn) }
+    }
+  };
+
+  try {
+    await import(`../src/background/service-worker.js?error-test=${Date.now()}`);
+    await new Promise((r) => setImmediate(r));
+    const onMessage = listeners[0];
+
+    await new Promise((resolve) => {
+      onMessage({ type: 'TRANSLATE_CUE', text: 'TRIGGER_500', sourceLang: 'en', targetLang: 'vi' }, {}, resolve);
+    });
+    await new Promise((resolve) => {
+      onMessage({ type: 'TRANSLATE_CUE', text: 'TRIGGER_429', sourceLang: 'en', targetLang: 'vi' }, {}, resolve);
+    });
+
+    const getResp = await new Promise((resolve) => {
+      onMessage({ type: 'GET_TELEMETRY' }, {}, resolve);
+    });
+    const currentWeek = isoWeekKey(new Date());
+    const rec = getResp.telemetry.weeks[currentWeek].features.subtitle_translation;
+    assert.strictEqual(rec.errors, 1);
+    assert.strictEqual(rec.timeouts, 1);
+    assert.strictEqual(rec.uses, 0);
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = prevChrome;
+  }
+});
+
+test('content.js runtime - emits subtitle_overlay once per video session and hotkey_toggle on Alt+S', async () => {
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+  const prevChrome = globalThis.chrome;
+  const prevLocation = globalThis.location;
+  const prevMutationObserver = globalThis.MutationObserver;
+  const prevSetInterval = globalThis.setInterval;
+
+  const intervals = [];
+  const winListeners = {};
+  const docListeners = {};
+  const runtimeMessages = [];
+  const overlayNodes = new Map();
+
+  const makeNode = (tagName = 'DIV') => {
+    const classes = new Set();
+    const attrs = {};
+    const children = [];
+    const node = {
+      tagName,
+      id: '',
+      className: '',
+      innerHTML: '',
+      isConnected: true,
+      parentElement: null,
+      children,
+      style: {
+        position: 'relative',
+        fontSize: '',
+        setProperty() {}
+      },
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+        contains: (c) => classes.has(c)
+      },
+      setAttribute(k, v) {
+        attrs[k] = String(v);
+      },
+      getAttribute(k) {
+        return attrs[k] ?? null;
+      },
+      removeAttribute(k) {
+        delete attrs[k];
+      },
+      appendChild(child) {
+        child.parentElement = node;
+        children.push(child);
+        if (child.id) overlayNodes.set(child.id, child);
+        return child;
+      },
+      querySelectorAll: () => [],
+      closest: () => null,
+      contains: () => false
+    };
+    return node;
+  };
+
+  const playerContainer = makeNode('DIV');
+  const videoListeners = {};
+  const fakeVideo = {
+    isConnected: true,
+    paused: false,
+    readyState: 4,
+    currentTime: 2.0,
+    duration: 300,
+    videoWidth: 1280,
+    videoHeight: 720,
+    parentElement: playerContainer,
+    textTracks: { length: 0, addEventListener() {} },
+    getBoundingClientRect: () => ({ width: 1280, height: 720 }),
+    closest: () => playerContainer,
+    addEventListener(type, fn) {
+      videoListeners[type] = videoListeners[type] || [];
+      videoListeners[type].push(fn);
+    },
+    removeEventListener() {}
+  };
+
+  const docEl = makeNode('HTML');
+  const bodyEl = makeNode('BODY');
+
+  globalThis.MutationObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+  globalThis.setInterval = (fn, ms) => {
+    const id = prevSetInterval(fn, ms);
+    intervals.push(id);
+    return id;
+  };
+  globalThis.location = { href: 'https://play.max.com/video/watch/test-episode' };
+  globalThis.window = {
+    addEventListener(type, fn) {
+      winListeners[type] = winListeners[type] || [];
+      winListeners[type].push(fn);
+    },
+    getComputedStyle: () => ({ position: 'relative' })
+  };
+  globalThis.document = {
+    documentElement: docEl,
+    body: bodyEl,
+    fullscreenElement: null,
+    webkitFullscreenElement: null,
+    createElement: (tag) => makeNode(tag.toUpperCase()),
+    getElementById: (id) => overlayNodes.get(id) || null,
+    querySelectorAll: (sel) => (sel === 'video' ? [fakeVideo] : []),
+    addEventListener(type, fn) {
+      docListeners[type] = docListeners[type] || [];
+      docListeners[type].push(fn);
+    }
+  };
+  globalThis.chrome = {
+    storage: {
+      sync: {
+        get: (_k, cb) => cb({ enabled: true, targetLang: 'vi', displayMode: 'dual', fontSize: 24 }),
+        set: () => {}
+      },
+      onChanged: { addListener: () => {} }
+    },
+    runtime: {
+      getURL: (rel) => pathToFileURL(path.join(ROOT_DIR, rel)).href,
+      getManifest: () => ({ version: '1.1.0' }),
+      onMessage: { addListener: () => {} },
+      sendMessage: (msg, cb) => {
+        runtimeMessages.push(msg);
+        if (msg.type === 'TRANSLATE_CUE' && typeof cb === 'function') {
+          cb({ translatedText: `VI:${msg.text}`, cached: false, rateLimited: false, targetLang: msg.targetLang });
+          return;
+        }
+        if (typeof cb === 'function') cb({ ok: true });
+      }
+    }
+  };
+
+  try {
+    await import(`../src/content/content.js?telemetry-test=${Date.now()}`);
+    await new Promise((r) => setTimeout(r, 30));
+
+    // Deliver two cues via page-hook postMessage and render both on the same video session
+    for (const fn of winListeners.message || []) {
+      fn({
+        source: globalThis.window,
+        data: {
+          source: 'MAX_SUBTITLES_PAGE_HOOK',
+          type: 'CUES_BATCH',
+          sourceType: 'network',
+          cues: [
+            { startTime: 1.0, endTime: 3.0, text: 'First cue' },
+            { startTime: 4.0, endTime: 6.0, text: 'Second cue' }
+          ]
+        }
+      });
+    }
+    for (const fn of videoListeners.timeupdate || []) fn();
+    fakeVideo.currentTime = 5.0;
+    for (const fn of videoListeners.timeupdate || []) fn();
+
+    // Press Alt+S to toggle subtitles off
+    let prevented = false;
+    for (const fn of docListeners.keydown || []) {
+      fn({
+        altKey: true,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        key: 's',
+        isComposing: false,
+        keyCode: 83,
+        target: { tagName: 'DIV', isContentEditable: false },
+        preventDefault: () => {
+          prevented = true;
+        }
+      });
+    }
+
+    const telemMsgs = runtimeMessages.filter((m) => m.type === 'RECORD_TELEMETRY');
+    const overlayEvents = telemMsgs.filter((m) => m.featureId === 'subtitle_overlay' && m.kind === 'uses');
+    const hotkeyEvents = telemMsgs.filter((m) => m.featureId === 'hotkey_toggle' && m.kind === 'uses');
+    assert.strictEqual(overlayEvents.length, 1, 'subtitle_overlay must record once per video session');
+    assert.strictEqual(hotkeyEvents.length, 1, 'Alt+S must record hotkey_toggle uses');
+    assert.strictEqual(prevented, true);
+  } finally {
+    for (const id of intervals) clearInterval(id);
+    globalThis.setInterval = prevSetInterval;
+    if (prevMutationObserver === undefined) delete globalThis.MutationObserver;
+    else globalThis.MutationObserver = prevMutationObserver;
+    if (prevLocation === undefined) delete globalThis.location;
+    else globalThis.location = prevLocation;
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+    if (prevDocument === undefined) delete globalThis.document;
+    else globalThis.document = prevDocument;
+    if (prevChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = prevChrome;
   }
 });

@@ -219,14 +219,8 @@ function storageGet(storage, key) {
       resolve(val && typeof val === 'object' ? val : {});
     };
     try {
-      if (storage.get.length >= 2) {
-        const ret = storage.get([key], done);
-        if (ret && typeof ret.then === 'function') ret.then(done, () => done({}));
-      } else {
-        const ret = storage.get([key]);
-        if (ret && typeof ret.then === 'function') ret.then(done, () => done({}));
-        else done(ret);
-      }
+      const ret = storage.get([key], done);
+      if (ret && typeof ret.then === 'function') ret.then(done, () => done({}));
     } catch (_) {
       done({});
     }
@@ -243,14 +237,8 @@ function storageSet(storage, items) {
       resolve();
     };
     try {
-      if (storage.set.length >= 2) {
-        const ret = storage.set(items, done);
-        if (ret && typeof ret.then === 'function') ret.then(done, done);
-      } else {
-        const ret = storage.set(items);
-        if (ret && typeof ret.then === 'function') ret.then(done, done);
-        else done();
-      }
+      const ret = storage.set(items, done);
+      if (ret && typeof ret.then === 'function') ret.then(done, done);
     } catch (_) {
       done();
     }
@@ -267,14 +255,8 @@ function storageRemove(storage, key) {
       resolve(ok);
     };
     try {
-      if (storage.remove.length >= 2) {
-        const ret = storage.remove([key], () => done(true));
-        if (ret && typeof ret.then === 'function') ret.then(() => done(true), () => done(false));
-      } else {
-        const ret = storage.remove([key]);
-        if (ret && typeof ret.then === 'function') ret.then(() => done(true), () => done(false));
-        else done(true);
-      }
+      const ret = storage.remove([key], () => done(true));
+      if (ret && typeof ret.then === 'function') ret.then(() => done(true), () => done(false));
     } catch (_) {
       done(false);
     }
