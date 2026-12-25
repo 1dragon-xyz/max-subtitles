@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Manifest V3](https://img.shields.io/badge/Chrome%20Extension-Manifest%20V3-blue.svg)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 
-A quiet, open-source Chrome extension (Manifest V3) that displays clean translated and dual (bilingual) subtitles in **16 languages** on **HBO Max** (`hbomax.com` and `max.com`) — with zero login wall, zero subscription caps, and instant replay caching.
+A quiet, open-source Chrome & Microsoft Edge extension (Manifest V3) that displays clean translated and dual (bilingual) subtitles in **16 languages** on **HBO Max** (`hbomax.com` and `max.com`) — with zero login wall, zero subscription caps, and instant replay caching.
 
 > **Release & Maintenance Notice (As-Is / One-Shot Freeware):** Max Subtitles is published complete under the MIT License as a free, self-contained utility built from real viewing friction. It is **not actively maintained**, carries no SLA, and does not solicit ongoing pull requests. If you hit a problem or want to share feedback, leave a note on [GitHub Issues](https://github.com/1dragon-xyz/max-subtitles/issues) — future updates will only be considered if meaningful community demand gathers there.
 
@@ -21,10 +21,15 @@ A quiet, open-source Chrome extension (Manifest V3) that displays clean translat
 
 ---
 
-## Quick Install from `.zip` (Non-Developer 5-Step Guide)
+## Install
+
+- **Chrome Web Store:** [Install for Google Chrome](https://chromewebstore.google.com/detail/dgmgponbfdailblepokelhffggnfhanj)
+- **Microsoft Edge Add-ons:** [Install for Microsoft Edge](https://microsoftedge.microsoft.com/addons/detail/ploknfljakbefpdhkecjafnljnpepdld)
+
+### Manual Install from `.zip` (Non-Developer 5-Step Guide)
 
 1. Download `max-subtitles-v1.1.0.zip` from [GitHub Releases](https://github.com/1dragon-xyz/max-subtitles/releases) and **unzip it** into a permanent folder (for example `Downloads/max-subtitles` — do not delete that folder while using the extension).
-2. Open Google Chrome on desktop and navigate to `chrome://extensions/`.
+2. Open Google Chrome or Microsoft Edge on desktop and navigate to `chrome://extensions/` (or `edge://extensions/`).
 3. Turn on **Developer mode** (top-right toggle).
 4. Click **Load unpacked** (top-left) and choose the **unzipped folder** (not the `.zip` file).
 5. Open any title on `max.com` or `hbomax.com`, press play, and click the toolbar icon to pick your language or switch between **Translated** and **Dual** mode. *(If auto-capture ever misses a future Max UI change, simply turn on English captions once in Max's player — the overlay still catches and styles them.)*
