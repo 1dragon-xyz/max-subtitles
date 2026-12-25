@@ -1,6 +1,11 @@
 import { TranslationCache } from '../shared/translation-cache.js';
 import { createGoogleTranslateAdapter } from '../shared/translator.js';
 import { getDefaultSettings, normalizeSettings } from '../shared/languages.js';
+import {
+  clearLocalTelemetry,
+  readLocalTelemetry,
+  recordLocalTelemetryEvent
+} from '../shared/local-telemetry.js';
 
 // Initialize LRU memory cache with 1200-entry language-scoped capacity
 const translationCache = new TranslationCache(1200);
@@ -16,6 +21,27 @@ const translatorAdapter = createGoogleTranslateAdapter({
 // Storage keys (v3 is language-scoped: sl:tl:text; purge legacy unscoped v1/v2 keys)
 const CACHE_STORAGE_KEY = 'max_subtitles_cache_v3';
 const LEGACY_CACHE_KEYS = ['max_vietsub_cache_v1', 'max_vietsub_cache_v2'];
+const TRANSLATION_TELEMETRY_INTERVAL_MS = 60000;
+let lastTranslationTelemetryAt = 0;
+
+function getExtensionVersion() {
+  if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function') {
+    return chrome.runtime.getManifest().version || 'dev';
+  }
+  return 'dev';
+}
+
+function recordTelemetry(featureId, kind = 'uses') {
+  const localStore =
+    typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local
+      ? chrome.storage.local
+      : null;
+  return recordLocalTelemetryEvent(localStore, {
+    featureId,
+    kind,
+    version: getExtensionVersion()
+  });
+}
 
 // Hydrate memory cache from chrome.storage.local on startup
 async function hydrateCache() {
@@ -81,6 +107,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (!result.cached && !result.rateLimited) {
           persistCacheDebounced();
         }
+        if (!isPrewarm) {
+          const now = Date.now();
+          if (now - lastTranslationTelemetryAt >= TRANSLATION_TELEMETRY_INTERVAL_MS) {
+            lastTranslationTelemetryAt = now;
+            recordTelemetry('subtitle_translation', 'uses');
+          }
+        }
         sendResponse({
           translatedText: result.translatedText,
           cached: result.cached,
@@ -90,6 +123,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       })
       .catch((err) => {
         console.warn('[MaxSubtitles ServiceWorker] Translation error, falling back:', err);
+        recordTelemetry('subtitle_translation', 'errors');
         sendResponse({ translatedText: text, cached: false, targetLang, error: err.message });
       });
 
@@ -114,12 +148,37 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     translationCache.clear();
     if (chrome.storage && chrome.storage.local) {
       chrome.storage.local.remove([CACHE_STORAGE_KEY, ...LEGACY_CACHE_KEYS], () => {
-        sendResponse({ success: true });
+        if (message.resetTelemetry === true) {
+          clearLocalTelemetry(chrome.storage.local).finally(() => sendResponse({ success: true }));
+        } else {
+          recordTelemetry('diagnostics_export', 'uses');
+          sendResponse({ success: true });
+        }
       });
       return true;
     }
     sendResponse({ success: true });
     return false;
+  }
+
+  // Handle local-only feature counter updates (zero PII, zero network calls)
+  if (message.type === 'RECORD_TELEMETRY') {
+    recordTelemetry(message.featureId, message.kind || 'uses').then((updated) => {
+      sendResponse({ ok: Boolean(updated) });
+    });
+    return true;
+  }
+
+  // Handle local-only sanitized telemetry read for manual Diagnostics export
+  if (message.type === 'GET_TELEMETRY') {
+    const localStore =
+      typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local
+        ? chrome.storage.local
+        : null;
+    readLocalTelemetry(localStore, { fallbackVersion: getExtensionVersion() }).then((telemetry) => {
+      sendResponse({ telemetry });
+    });
+    return true;
   }
 
   return false;

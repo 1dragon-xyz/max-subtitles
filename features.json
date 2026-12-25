@@ -1,0 +1,63 @@
+{
+  "schema": "dragon.features.v1",
+  "posture": "one-shot",
+  "strict_registry": true,
+  "features": {
+    "subtitle_overlay": {
+      "criticality": "core",
+      "cost_tier": "free",
+      "state": "active",
+      "paths": [
+        "src/content/content.js",
+        "src/content/page-hook.js",
+        "src/content/overlay.css",
+        "src/shared/cue-processor.js",
+        "src/shared/overlay-helper.js",
+        "src/shared/native-caption.js"
+      ]
+    },
+    "subtitle_translation": {
+      "criticality": "core",
+      "cost_tier": "free",
+      "state": "active",
+      "paths": [
+        "src/background/service-worker.js",
+        "src/shared/translator.js",
+        "src/shared/translation-cache.js",
+        "src/shared/languages.js"
+      ]
+    },
+    "diagnostics_export": {
+      "criticality": "vital_rare",
+      "cost_tier": "free",
+      "state": "active",
+      "paths": [
+        "src/shared/local-telemetry.js"
+      ]
+    },
+    "auto_enabler": {
+      "criticality": "optional",
+      "cost_tier": "free",
+      "state": "active",
+      "paths": [
+        "src/shared/auto-enabler.js"
+      ]
+    },
+    "popup_presets": {
+      "criticality": "optional",
+      "cost_tier": "free",
+      "state": "active",
+      "paths": [
+        "src/popup/popup.html",
+        "src/popup/popup.js",
+        "src/popup/popup.css"
+      ]
+    },
+    "hotkey_toggle": {
+      "criticality": "optional",
+      "cost_tier": "free",
+      "state": "active",
+      "paths": []
+    }
+  }
+}

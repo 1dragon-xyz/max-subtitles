@@ -92,9 +92,19 @@
     lastEnsureAt: 0,
     uiAttempts: 0,
     isCapturingSubtitles: false,
+    overlaySessionRecorded: false,
     lastCoverageLogAt: 0,
     lastRateLimitedAt: 0
   };
+
+  function recordFeatureTelemetry(featureId, kind = 'uses') {
+    if (!chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') return;
+    try {
+      chrome.runtime.sendMessage({ type: 'RECORD_TELEMETRY', featureId, kind }, () => {
+        void chrome.runtime.lastError;
+      });
+    } catch (_) {}
+  }
 
   function getStorage() {
     if (typeof chrome !== 'undefined' && chrome.storage) {
@@ -271,6 +281,7 @@
       bottomOffset: state.bottomOffset
     };
     applyNormalizedSettings(nextSettings);
+    recordFeatureTelemetry('hotkey_toggle', 'uses');
     const storage = getStorage();
     if (storage) {
       storage.set(nextSettings);
@@ -321,11 +332,18 @@
       log: dbg
     })
       .then((ok) => {
+        if (ok) {
+          recordFeatureTelemetry('auto_enabler', 'uses');
+        }
         dbg(
           `captureAndTurnOffSubtitles (attempt ${state.uiAttempts}) ->`,
           ok,
           `cues=${state.interceptedCues.length}, maxEnd=${getMaxCueEndTime(state.interceptedCues).toFixed(0)}s`
         );
+      })
+      .catch((err) => {
+        dbg('captureAndTurnOffSubtitles error', String(err));
+        recordFeatureTelemetry('auto_enabler', 'errors');
       })
       .finally(() => {
         state.isCapturingSubtitles = false;
@@ -609,6 +627,10 @@
     });
     applyOverlayStyleTokens();
     overlay.classList.remove('hidden');
+    if (!state.overlaySessionRecorded) {
+      state.overlaySessionRecorded = true;
+      recordFeatureTelemetry('subtitle_overlay', 'uses');
+    }
   }
 
   // --- Layer 1 & 2: Sync with video.currentTime (Intercepted Cues + Native textTracks) ---
@@ -857,6 +879,7 @@
       state.videoFoundAt = Date.now();
       state.videoReadyAt = 0;
       state.uiAttempts = 0;
+      state.overlaySessionRecorded = false;
       clearSubtitleOverlay();
     }
 
@@ -872,6 +895,7 @@
       state.videoReadyAt = 0;
       state.lastCueSeenAt = 0;
       state.uiAttempts = 0;
+      state.overlaySessionRecorded = false;
       attachTrackListeners(video);
 
       const onSeeked = () => {

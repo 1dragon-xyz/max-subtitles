@@ -9,6 +9,11 @@ import {
   formatBackdropColor,
   formatDualSubtitleHtml
 } from '../shared/overlay-helper.js';
+import {
+  buildDiagnosticsPayload,
+  readLocalTelemetry,
+  recordLocalTelemetryEvent
+} from '../shared/local-telemetry.js';
 
 /**
  * Resolves a localized string from chrome.i18n with graceful fallback for
@@ -212,6 +217,46 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function getExtensionVersion() {
+    if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function') {
+      return chrome.runtime.getManifest().version || '1.1.0';
+    }
+    return '1.1.0';
+  }
+
+  function recordPopupTelemetry(featureId, kind = 'uses') {
+    const version = getExtensionVersion();
+    const localStore =
+      typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local
+        ? chrome.storage.local
+        : null;
+
+    if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+      return new Promise((resolve) => {
+        try {
+          chrome.runtime.sendMessage({ type: 'RECORD_TELEMETRY', featureId, kind }, (resp) => {
+            if (chrome.runtime && chrome.runtime.lastError) {
+              recordLocalTelemetryEvent(localStore, { featureId, kind, version }).then(resolve, () => resolve(null));
+              return;
+            }
+            resolve(resp || { ok: true });
+          });
+        } catch (_) {
+          recordLocalTelemetryEvent(localStore, { featureId, kind, version }).then(resolve, () => resolve(null));
+        }
+      });
+    }
+    return recordLocalTelemetryEvent(localStore, { featureId, kind, version });
+  }
+
+  function loadPopupTelemetry() {
+    const localStore =
+      typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local
+        ? chrome.storage.local
+        : null;
+    return readLocalTelemetry(localStore, { fallbackVersion: getExtensionVersion() });
+  }
+
   // Query active tab for privacy-safe live hook status (optional; works without activeTab permission on Max tabs)
   async function queryTabDiagnostics() {
     const fallbackSnapshot = {
@@ -266,6 +311,7 @@ document.addEventListener('DOMContentLoaded', () => {
   modeButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       commitSettings({ displayMode: btn.getAttribute('data-mode') });
+      recordPopupTelemetry('popup_presets', 'uses');
     });
   });
 
@@ -273,30 +319,41 @@ document.addEventListener('DOMContentLoaded', () => {
     fontSizeInput.addEventListener('input', () => {
       commitSettings({ fontSize: Number(fontSizeInput.value) });
     });
+    fontSizeInput.addEventListener('change', () => {
+      recordPopupTelemetry('popup_presets', 'uses');
+    });
   }
 
   presetButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       commitSettings({ fontSize: Number(btn.getAttribute('data-size')) });
+      recordPopupTelemetry('popup_presets', 'uses');
     });
   });
 
   backdropButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       commitSettings({ backdropOpacity: Number(btn.getAttribute('data-opacity')) });
+      recordPopupTelemetry('popup_presets', 'uses');
     });
   });
 
   liftButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       commitSettings({ bottomOffset: Number(btn.getAttribute('data-offset')) });
+      recordPopupTelemetry('popup_presets', 'uses');
     });
   });
 
   if (diagBtn) {
     diagBtn.addEventListener('click', async () => {
-      const snapshot = await queryTabDiagnostics();
-      const text = JSON.stringify(snapshot, null, 2);
+      await recordPopupTelemetry('diagnostics_export', 'uses');
+      const [snapshot, telemetry] = await Promise.all([
+        queryTabDiagnostics(),
+        loadPopupTelemetry()
+      ]);
+      const payload = buildDiagnosticsPayload(snapshot, telemetry);
+      const text = JSON.stringify(payload, null, 2);
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           await navigator.clipboard.writeText(text);
@@ -322,6 +379,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function finishInitialHydration(items) {
     applySettingsToUI({ ...(items || {}), ...urlOverrides });
+    recordPopupTelemetry('popup_presets', 'exposures');
     // Flush layout before re-enabling transitions so initial render opens cleanly settled
     void document.body.offsetHeight;
     requestAnimationFrame(() => {

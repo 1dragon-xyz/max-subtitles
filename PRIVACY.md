@@ -12,8 +12,9 @@
 - **Local Browser Storage:** The Extension uses Chrome's `storage.sync` and `storage.local` APIs exclusively to:
   1. Save your display preferences (`enabled`, `targetLang`, `displayMode`, `fontSize`, `backdropOpacity`, `bottomOffset`).
   2. Maintain a local, language-scoped cache (`max_subtitles_cache_v3`) of recent translated dialogue lines on your device so rewound scenes display instantaneously without duplicate requests.
+  3. Store compact, local-only weekly feature usage counters (`max_subtitles_telemetry_v1`, capped at 26 weeks) containing only integer counts and feature identifiers — zero PII, zero video titles, and never transmitted over the network.
 - **Subtitle Translation Requests:** When translation is needed, dialogue cue text is sent from the extension's background service worker to Google's translation endpoint (`https://translate.googleapis.com/`) solely to return the translated text in your chosen language. No cookies, user identifiers, or streaming account details are sent with these requests.
-- **Manual Diagnostics Export:** Clicking **Diagnostics** in the popup copies a small JSON status object (`version`, `status`, `hookLayer`, `cueCount`, `targetLang`, `displayMode`) to your clipboard locally. It never transmits data anywhere and contains zero video titles, URLs, or personal identifiers.
+- **Manual Diagnostics Export:** Clicking **Diagnostics** in the popup copies a small JSON status object (`version`, `status`, `hookLayer`, `cueCount`, `targetLang`, `displayMode`, plus the sanitized local weekly counter summary `weeks`) to your clipboard locally. It never transmits data anywhere and contains zero video titles, URLs, or personal identifiers.
 
 ---
 
