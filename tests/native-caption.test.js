@@ -23,7 +23,7 @@ function el(tag, children = [], attrs = {}) {
   return node;
 }
 
-const notOurs = (node) => node.id === 'max-vietsub-overlay';
+const notOurs = (node) => node.id === 'max-subtitles-overlay';
 
 test('compactCaptionText - lowercases and strips all whitespace', () => {
   assert.equal(compactCaptionText("  Right, you're\n not  "), "right,you'renot");
@@ -51,7 +51,7 @@ test('findNativeCaptionElements - never touches episode title or other UI text',
 
 test('findNativeCaptionElements - ignores text inside our own overlay', () => {
   const span = el('SPAN', [txt('Hello there!')]);
-  const overlay = el('DIV', [span], { id: 'max-vietsub-overlay' });
+  const overlay = el('DIV', [span], { id: 'max-subtitles-overlay' });
   const root = el('DIV', [overlay]);
   assert.deepEqual(findNativeCaptionElements(root, 'Hello there!', notOurs), []);
 });

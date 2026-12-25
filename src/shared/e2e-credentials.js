@@ -1,5 +1,5 @@
 /**
- * Max VietSub - E2E Authentication & Login Helper
+ * Max Subtitles - E2E Authentication & Login Helper
  * Reads MAX_USER and MAX_PASSWORD strictly from runtime environment variables.
  */
 
