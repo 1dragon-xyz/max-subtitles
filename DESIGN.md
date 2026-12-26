@@ -14,7 +14,7 @@
 - **Audience:** Desktop Chrome viewers on `hbomax.com` and `max.com` — (1) international viewers missing native regional subtitles, (2) bilingual language learners wanting clean Dual subtitles without study-sidebar clutter, and (3) readability-focused viewers needing crisp high-contrast cinema caption bars.
 - **Core Promise:** Press play on HBO Max and read clean translated or dual subtitles in 16 languages with zero account wall, zero credit limits, and instant local replay cache.
 - **Refuses-to-Be:**
-  - No user accounts, login prompts, credit paywalls, or telemetry.
+  - No user accounts, login prompts, credit paywalls, or remote telemetry.
   - No multi-platform bloat (Netflix, Disney+, YouTube) — stays single-purpose for HBO Max / Max.com.
   - No study-app sidebar clutter (flashcards, speaking drills, TTS voice-over dubbing).
   - No ongoing SLA or active maintenance promise — released honestly as a well-rounded one-shot open-source MIT tool unless community demand justifies future work.

@@ -8,7 +8,7 @@
 
 ## 1. Information Collection and Use
 
-- **No Personal Data Collected:** The Extension does **not** collect, store, transmit, or sell personally identifiable information (PII), browsing history, video titles, account credentials, payment information, or analytics.
+- **No Personal Data Collected:** The Extension does **not** collect, store, transmit, or sell personally identifiable information (PII), browsing history, video titles, account credentials, payment information, or remote analytics.
 - **Local Browser Storage:** The Extension uses Chrome's `storage.sync` and `storage.local` APIs exclusively to:
   1. Save your display preferences (`enabled`, `targetLang`, `displayMode`, `fontSize`, `backdropOpacity`, `bottomOffset`).
   2. Maintain a local, language-scoped cache (`max_subtitles_cache_v3`) of recent translated dialogue lines on your device so rewound scenes display instantaneously without duplicate requests.

@@ -63,7 +63,7 @@ Today I'm shipping Max Subtitles v1.1.0 as a free, one-shot open-source release 
 • 16 target languages + matching Chrome UI locales (including RTL Arabic)
 • One-click switch between pure translated subtitles and Dual (bilingual) mode
 • Quiet Cinema Console popup (size, backdrop opacity, vertical lift, Alt+S toggle)
-• Zero accounts, zero telemetry, language-scoped local replay cache, and 429 request protection
+• Zero accounts, zero remote telemetry, language-scoped local replay cache, and 429 request protection
 
 One deliberate call: I no longer subscribe to HBO Max, so I'm stating upfront that this is released as-is rather than pretending there's a weekly maintenance roadmap. If real viewers use it and leave feedback in GitHub Issues, I'll revisit it.
 

@@ -12,7 +12,7 @@ Technical overview of how Max Subtitles captures, translates, and renders subtit
 | **Dual (Bilingual) subtitles** | Yes — translated primary + muted original line | No | Often locked behind paid subscription |
 | **16 languages + RTL &amp; diacritics** | Yes (including Arabic `dir="auto"` &amp; Vietnamese line clearance) | Varies; frequently clips captions | Varies by plan |
 | **UI cleanliness** | Compact cinema bar + toolbar popup only | Often alters episode titles &amp; player menus | Sidebars, pop-ups, vocab prompts |
-| **Account, paywall &amp; telemetry** | **Zero account · Zero paywall · Zero telemetry** | Browser-managed | Account required + subscription + analytics |
+| **Account, paywall &amp; telemetry** | **Zero account · Zero paywall · Zero remote telemetry** | Browser-managed | Account required + subscription + analytics |
 | **Source transparency** | **MIT Open Source · Reproducible `.zip` + Sigstore** | Closed | Closed |
 
 ---

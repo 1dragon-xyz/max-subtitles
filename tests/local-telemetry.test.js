@@ -304,6 +304,13 @@ test('service-worker runtime - handles RECORD_TELEMETRY, GET_TELEMETRY, and TRAN
     assert.strictEqual(trResp.translatedText, 'Chào buổi sáng');
     assert.strictEqual(trResp.cached, true);
 
+    // CLEAR_CACHE without resetTelemetry must NOT miscount as diagnostics_export
+    const clearCacheOnly = await new Promise((resolve) => {
+      const keepOpen = onMessage({ type: 'CLEAR_CACHE' }, {}, resolve);
+      assert.strictEqual(keepOpen, true);
+    });
+    assert.strictEqual(clearCacheOnly.success, true);
+
     const getResp = await new Promise((resolve) => {
       const keepOpen = onMessage({ type: 'GET_TELEMETRY' }, {}, resolve);
       assert.strictEqual(keepOpen, true);
@@ -313,6 +320,7 @@ test('service-worker runtime - handles RECORD_TELEMETRY, GET_TELEMETRY, and TRAN
     assert.strictEqual(getResp.telemetry.repo, TELEMETRY_REPO);
     assert.strictEqual(getResp.telemetry.weeks[currentWeek].features.subtitle_overlay.uses, 1);
     assert.strictEqual(getResp.telemetry.weeks[currentWeek].features.subtitle_translation.uses, 1);
+    assert.strictEqual('diagnostics_export' in getResp.telemetry.weeks[currentWeek].features, false);
 
     const clearResp = await new Promise((resolve) => {
       const keepOpen = onMessage({ type: 'CLEAR_CACHE', resetTelemetry: true }, {}, resolve);
@@ -627,19 +635,25 @@ test('service-worker runtime - records subtitle_translation errors on HTTP 500 a
     await new Promise((r) => setImmediate(r));
     const onMessage = listeners[0];
 
-    await new Promise((resolve) => {
-      onMessage({ type: 'TRANSLATE_CUE', text: 'TRIGGER_500', sourceLang: 'en', targetLang: 'vi' }, {}, resolve);
-    });
-    // Second 500 within 60s and prewarm 500 must be throttled / excluded
-    await new Promise((resolve) => {
-      onMessage({ type: 'TRANSLATE_CUE', text: 'TRIGGER_500_B', sourceLang: 'en', targetLang: 'vi' }, {}, resolve);
-    });
+    // Prewarm 500 FIRST must record zero errors (proves prewarm exclusion independently of 60s throttle)
     await new Promise((resolve) => {
       onMessage(
         { type: 'TRANSLATE_CUE', text: 'TRIGGER_500_PRE', sourceLang: 'en', targetLang: 'vi', isPrewarm: true },
         {},
         resolve
       );
+    });
+    const afterPrewarm = await new Promise((resolve) => {
+      onMessage({ type: 'GET_TELEMETRY' }, {}, resolve);
+    });
+    assert.deepStrictEqual(afterPrewarm.telemetry.weeks, {});
+
+    await new Promise((resolve) => {
+      onMessage({ type: 'TRANSLATE_CUE', text: 'TRIGGER_500', sourceLang: 'en', targetLang: 'vi' }, {}, resolve);
+    });
+    // Second non-prewarm 500 within 60s must be throttled
+    await new Promise((resolve) => {
+      onMessage({ type: 'TRANSLATE_CUE', text: 'TRIGGER_500_B', sourceLang: 'en', targetLang: 'vi' }, {}, resolve);
     });
     await new Promise((resolve) => {
       onMessage({ type: 'TRANSLATE_CUE', text: 'TRIGGER_429', sourceLang: 'en', targetLang: 'vi' }, {}, resolve);

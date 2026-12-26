@@ -14,3 +14,6 @@ Thumbs.db
 *.log
 .env
 .env.*
+
+# Local SHA-pinned security review receipts
+.security-audit/receipts.json
