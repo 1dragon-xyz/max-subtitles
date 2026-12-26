@@ -1,7 +1,7 @@
 # Max Subtitles `v1.1.0` — One-Shot Brand, Launch & Growth Kit
 
 > **Posture:** Well-rounded **one-shot public release** (`MIT`, free, as-is / unmaintained by default). Zero ongoing maintenance burden unless organic community comments/issues show real demand.
-> **Quarantine Rule:** Every external action below (GitHub push, CWS publish, `1dragon.xyz` update, or social share) MUST stage as an Outbox card via `/home/anhdhnguyen/code/onedragon/os/guardrails.py` and wait for explicit owner approval.
+> **Quarantine Rule:** Outbox retired; every external action below (GitHub push, CWS/Edge publish, `1dragon.xyz` deploy, or social share) follows the Two-Wall Safety Contract (`LEDGER.md`) and requires explicit interactive chat `APPROVE`.
 
 ---
 
@@ -32,7 +32,8 @@ Built to fix a concrete viewing annoyance on HBO Max: missing regional subtitles
 - **Playback resilience:** Language-scoped local replay cache (`v3`), in-flight request deduplication with HTTP 429 cooldown, localized auto-hook across 16 Max interfaces, and largest-visible `<video>` selection across ad breaks.
 
 ### Install
-- **Chrome Web Store:** `[insert live CWS URL once approved]`
+- **Chrome Web Store:** `https://chromewebstore.google.com/detail/dgmgponbfdailblepokelhffggnfhanj` *(live `2026-12-22`)*
+- **Microsoft Edge Add-ons:** `https://microsoftedge.microsoft.com/addons/detail/ploknfljakbefpdhkecjafnljnpepdld` *(live `2026-12-25`)*
 - **Manual `.zip` (5 steps):** Download `max-subtitles-v1.1.0.zip` below -> unzip to a permanent folder -> open `chrome://extensions/` -> enable **Developer mode** -> click **Load unpacked** and choose the unzipped folder.
 
 ### Honest expectations (As-Is Release)
@@ -70,8 +71,8 @@ One deliberate call: I no longer subscribe to HBO Max, so I'm stating upfront th
 Repo & 5-step install guide: https://github.com/1dragon-xyz/max-subtitles
 ```
 
-### E. `1dragon.xyz` Portfolio Card Sync (Only After CWS Goes Live)
-- Update `1dragon-website` card label from premature `"SHIPPED // CWS"` -> live CWS store URL + GitHub repo URL + honest subtitle: *"16-language translated & dual subtitles for HBO Max (one-shot MIT Chrome extension)."*
+### E. `1dragon.xyz` Portfolio Card Sync (Completed)
+- Synced `1dragon-website` card with live Chrome Web Store (`https://chromewebstore.google.com/detail/dgmgponbfdailblepokelhffggnfhanj`), Microsoft Edge Add-ons (`https://microsoftedge.microsoft.com/addons/detail/ploknfljakbefpdhkecjafnljnpepdld`), GitHub repo URL, and honest copy: *"16-language translated & dual subtitles for HBO Max (one-shot MIT Chrome extension)."*
 
 ---
 
@@ -101,6 +102,6 @@ Because this is a **one-shot release**, skip weekly maintenance sprints and chec
 
 | Window | Version | Channel | Clicks / Reach | Attempts | Confirmed Completions | Issues / Comments | Decision |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Day 0 (Publish)** | `v1.1.0` | CWS (16 locales) + GitHub | `0` | `0` | `0` | `0` | Publish once via Outbox approval |
-| **48h Check** | `v1.1.0` | CWS + GitHub | `unknown` | `unknown` | `unknown` | `[check]` | Fix broken store link/listing only |
+| **Day 0 (Publish)** | `v1.1.0` | CWS (16 locales) + GitHub (`2026-12-22`) | `0` | `0` | `0` | `0` | Live on CWS & GitHub; Outbox retired (`Two-Wall` chat `APPROVE`) |
+| **48h–4d Check** | `v1.1.0` | CWS + Edge (`2026-12-25`) + AlternativeTo (submitted `2026-12-25`) | `unknown` | `unknown` | `5` CWS users | `0` ratings, `0` issues | Edge live; AlternativeTo awaiting approval; `Firefox AMO` deferred to `T1`; `7d-retro` due `2026-12-29` |
 | **14d / 30d Check** | `v1.1.0` | Organic CWS + GitHub Issues | `unknown` | `unknown` | `unknown` | `[count]` | Stay zero-maintenance unless **Re-Activation Gate** triggers (`>= 50` weekly active users OR `>= 5` distinct users requesting the same fix/feature) |

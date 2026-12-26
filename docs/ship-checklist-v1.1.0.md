@@ -10,7 +10,7 @@
 | Field | Instantiated Value |
 | :--- | :--- |
 | **Product & Repo** | `Max Subtitles` · `/home/anhdhnguyen/code/max-subtitles` (`https://github.com/1dragon-xyz/max-subtitles`) · Target `v1.1.0` |
-| **Live Store Item** | Chrome Web Store ID `dgmgponbfdailblepokelhffggnfhanj` *(currently live at `v1.0.0`, upgrading to `v1.1.0`)* |
+| **Live Store Item** | Chrome Web Store `dgmgponbfdailblepokelhffggnfhanj` (`v1.1.0`, live `2026-12-22`) & Microsoft Edge Add-ons `ploknfljakbefpdhkecjafnljnpepdld` (`v1.1.0`, live `2026-12-25`) |
 | **Archetype / `surfaces`** | `chrome-ext` (`Operate`: `src/popup/popup.html` + `src/content/overlay.css`; `Persuade`: CWS listing, `store-assets/`, GitHub) |
 | **Opt-In `capabilities`** | `public_distribution`, `store_package` *(no `mor_billing`, `multi_tenant_saas`, `ai_native`, or `ml_weights`)* |
 | **Brand Mode & Posture** | `invisible-umbrella` · `One-Shot As-Is` (`MIT`, free) |
@@ -57,13 +57,13 @@
 - [x] **3. 2-Minute Rollback Path Confirmed:**
   - **GitHub:** `release.yml` creates a **Draft** release (`draft: true`); hold/delete Draft, delete tag (`git push origin :refs/tags/v1.1.0`), or revert `main` to `6e81647` if needed.
   - **Chrome Web Store (`dgmgponbfdailblepokelhffggnfhanj`):** Cancel pending review in CWS Developer Dashboard before approval, or unpublish / push a `v1.1.1` hotfix `.zip` if already live.
-- [ ] **4. Channel-Separated Outbox Staging & Safe Ordering (Pending Owner Approval):**
-  1. **Approve & execute `max-subtitles-v1.1.0-github` FIRST:** Fast-forward `main`, push `main` + tag `v1.1.0` (makes v1.1.0 `PRIVACY.md` live before CWS review + triggers Draft GitHub Release with `.zip`, `SHA256SUMS.txt`, and Sigstore attestation). Review Draft, paste handcrafted release notes from `docs/launch-kit-v1.1.0.md`, and publish GitHub Release.
-  2. **Approve & execute `max-subtitles-v1.1.0-cws` (Upload Draft Only):** Run `npm run cws:upload && npm run cws:status` ONLY (do **not** run `cws:publish` yet — CWS API v2 cannot update listing metadata/assets).
-  3. **Update CWS Developer Dashboard manually** from `CHROMEWEBSTORE.md` + `store-assets/` (padded `128×128` icon, 3 raw `1280×800` screenshots, `440×280` & `1400×560` promos, v1.1.0 description & privacy practices), then submit for CWS review.
-  4. **Post-CWS Approval:** Update `1dragon-website` (`src/lib/portfolio-data.ts` -> add live CWS URL, fix `"TypeScript // MV3"` -> `"JS ES Modules // MV3"`, bump log to `v1.1.0`) and `onedragon/state/GROWTH_PLAN.md`; stage optional X/LinkedIn posts only if desired.
-- [ ] **5. Register Automated Post-Ship Watchers (Run Once Live):**
-  `python3 /home/anhdhnguyen/code/onedragon/os/ship_gate.py register-release --repo max-subtitles --version v1.1.0 --posture one-shot`
+- [x] **4. Live Release Channels & Safe Ordering (Completed — Outbox Retired):**
+  1. **GitHub Release `v1.1.0` (Published `2026-12-22`):** `v1.1.0` live on GitHub with `.zip`, `SHA256SUMS.txt`, Sigstore attestation, and release notes; Outbox retired in favor of Two-Wall interactive chat `APPROVE`.
+  2. **Chrome Web Store (`dgmgponbfdailblepokelhffggnfhanj`, Live `2026-12-22`):** `v1.1.0` uploaded, listing metadata/assets updated, approved, and published.
+  3. **Microsoft Edge Add-ons (`ploknfljakbefpdhkecjafnljnpepdld`, Live `2026-12-25`):** `v1.1.0` approved and published; AlternativeTo submitted `2026-12-25` (awaiting listing approval).
+  4. **Portfolio Sync & Stealth Posture:** `1dragon.xyz` updated with live CWS and Edge URLs; X and LinkedIn drafts remain held per Stealth Organic Discovery posture (`wave-b-runbook.md`).
+- [x] **5. Automated Post-Ship Watchers Armed (`release_gates.json`):**
+  Verified active: `max-subtitles-v1.1.0-7d-retro` (due `2026-12-29`), `max-subtitles-v1.1.0-cws-users`, `max-subtitles-v1.1.0-cws-ratings`, `max-subtitles-v1.1.0-edge-users`, `max-subtitles-v1.1.0-edge-ratings`, and `max-subtitles-v1.1.0-reactivation` (`max-subtitles-v1.1.0-edge-live` and `max-subtitles-v1.1.0-edge-followup` acked `2026-12-25`).
 
 ---
 
@@ -71,3 +71,4 @@
 
 1. **CWS API v2 Upload vs. Publish Split:** `dgmgponbfdailblepokelhffggnfhanj` is already live at `v1.0.0` with old branding/icon/copy. Chaining `cws:upload && cws:publish` in one Outbox action would submit v1.1.0 code under stale v1.0.0 store copy & assets. Always stage **GitHub push (`PRIVACY.md`) -> CWS draft upload -> manual Dashboard asset/copy update -> CWS submit**.
 2. **Enhanced Safe Browsing Banner (`v1.0.0` Screenshot):** Chrome displays `"This extension is not trusted by Enhanced Safe Browsing"` on `dgmgponbfdailblepokelhffggnfhanj`. This is expected for new/low-history CWS developer accounts and clears only after months of clean, policy-compliant CWS history — keep minimal permissions and stable host scope rather than chasing code workarounds.
+3. **Post-`v1.1.0` `main` Drift & Firefox AMO Deferral (`2026-12-26`):** The `8` commits on `main` after tag `v1.1.0` (local-only `dragon.telemetry.v1` counters, `storage.onChanged` loop guard, `S1` gates, and README/docs refresh) are intentionally held on `main` without cutting `v1.1.1` yet per One-Shot posture until `T1`/`T2` triggers or a real user bug report arrives. `Firefox AMO` is deferred to `T1` (`>= 25` users + live HBO Max playback test) rather than shipping an untested MV3 port (`background.scripts`, `browser_specific_settings.gecko`, optional `host_permissions` prompt).
