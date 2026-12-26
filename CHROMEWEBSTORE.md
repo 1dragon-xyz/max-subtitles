@@ -68,7 +68,7 @@ Primary: English (`default_locale: "en"`). Localized `_locales/*/messages.json` 
 
 | Permission | Type | Justification |
 | :--- | :--- | :--- |
-| `storage` | permissions | Saves user display preferences (`enabled`, `targetLang`, `displayMode`, `fontSize`, `backdropOpacity`, `bottomOffset`) via `chrome.storage.sync` and stores a local language-scoped LRU cache of translated lines on the device to prevent duplicate requests on replay. |
+| `storage` | permissions | Saves user display preferences (`enabled`, `targetLang`, `displayMode`, `fontSize`, `backdropOpacity`, `bottomOffset`) via `chrome.storage.sync`, stores a local language-scoped LRU cache of translated lines on the device to prevent duplicate requests on replay, and stores local-only weekly feature usage counters (`max_subtitles_telemetry_v1`, never transmitted). |
 | `*://*.hbomax.com/*` | host_permissions | Required to detect video playback captions and mount the custom subtitle overlay on HBO Max. |
 | `*://*.max.com/*` | host_permissions | Required to detect video playback captions and mount the custom subtitle overlay on Max.com. |
 | `https://translate.googleapis.com/*` | host_permissions | Allows the background service worker to fetch machine translations of dialogue cues in the user's chosen language. |

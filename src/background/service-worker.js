@@ -2,6 +2,7 @@ import { TranslationCache } from '../shared/translation-cache.js';
 import { createGoogleTranslateAdapter } from '../shared/translator.js';
 import { getDefaultSettings, normalizeSettings } from '../shared/languages.js';
 import {
+  REGISTERED_FEATURE_IDS,
   clearLocalTelemetry,
   readLocalTelemetry,
   recordLocalTelemetryEvent
@@ -22,7 +23,7 @@ const translatorAdapter = createGoogleTranslateAdapter({
 const CACHE_STORAGE_KEY = 'max_subtitles_cache_v3';
 const LEGACY_CACHE_KEYS = ['max_vietsub_cache_v1', 'max_vietsub_cache_v2'];
 const TRANSLATION_TELEMETRY_INTERVAL_MS = 60000;
-let lastTranslationTelemetryAt = 0;
+const lastTranslationTelemetryByKind = { uses: 0, errors: 0, timeouts: 0 };
 
 function getExtensionVersion() {
   if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function') {
@@ -32,6 +33,9 @@ function getExtensionVersion() {
 }
 
 function recordTelemetry(featureId, kind = 'uses') {
+  if (!REGISTERED_FEATURE_IDS.has(featureId)) {
+    return Promise.resolve(null);
+  }
   const localStore =
     typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local
       ? chrome.storage.local
@@ -41,6 +45,15 @@ function recordTelemetry(featureId, kind = 'uses') {
     kind,
     version: getExtensionVersion()
   });
+}
+
+function recordTranslationTelemetryThrottled(kind) {
+  const now = Date.now();
+  const prev = lastTranslationTelemetryByKind[kind] || 0;
+  if (now - prev >= TRANSLATION_TELEMETRY_INTERVAL_MS) {
+    lastTranslationTelemetryByKind[kind] = now;
+    recordTelemetry('subtitle_translation', kind);
+  }
 }
 
 // Hydrate memory cache from chrome.storage.local on startup
@@ -107,17 +120,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (!result.cached && !result.rateLimited && !result.failed) {
           persistCacheDebounced();
         }
-        if (result.failed) {
-          recordTelemetry('subtitle_translation', 'errors');
-        } else if (!isPrewarm) {
-          if (result.rateLimited) {
-            recordTelemetry('subtitle_translation', 'timeouts');
+        if (!isPrewarm) {
+          if (result.failed) {
+            recordTranslationTelemetryThrottled('errors');
+          } else if (result.rateLimited) {
+            recordTranslationTelemetryThrottled('timeouts');
           } else {
-            const now = Date.now();
-            if (now - lastTranslationTelemetryAt >= TRANSLATION_TELEMETRY_INTERVAL_MS) {
-              lastTranslationTelemetryAt = now;
-              recordTelemetry('subtitle_translation', 'uses');
-            }
+            recordTranslationTelemetryThrottled('uses');
           }
         }
         sendResponse({
@@ -129,7 +138,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       })
       .catch((err) => {
         console.warn('[MaxSubtitles ServiceWorker] Translation error, falling back:', err);
-        recordTelemetry('subtitle_translation', 'errors');
+        if (!isPrewarm) {
+          recordTranslationTelemetryThrottled('errors');
+        }
         sendResponse({ translatedText: text, cached: false, targetLang, error: err.message });
       });
 
@@ -157,7 +168,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (message.resetTelemetry === true) {
           clearLocalTelemetry(chrome.storage.local).finally(() => sendResponse({ success: true }));
         } else {
-          recordTelemetry('diagnostics_export', 'uses');
           sendResponse({ success: true });
         }
       });
@@ -169,6 +179,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   // Handle local-only feature counter updates (zero PII, zero network calls)
   if (message.type === 'RECORD_TELEMETRY') {
+    if (chrome.runtime && chrome.runtime.id && sender && sender.id && sender.id !== chrome.runtime.id) {
+      sendResponse({ ok: false });
+      return false;
+    }
     recordTelemetry(message.featureId, message.kind || 'uses').then((updated) => {
       sendResponse({ ok: Boolean(updated) });
     });
@@ -177,6 +191,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   // Handle local-only sanitized telemetry read for manual Diagnostics export
   if (message.type === 'GET_TELEMETRY') {
+    if (chrome.runtime && chrome.runtime.id && sender && sender.id && sender.id !== chrome.runtime.id) {
+      sendResponse({ telemetry: null });
+      return false;
+    }
     const localStore =
       typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local
         ? chrome.storage.local

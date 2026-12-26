@@ -10,11 +10,36 @@ export const TELEMETRY_SOURCE = 'local_counters';
 export const TELEMETRY_STORAGE_KEY = 'max_subtitles_telemetry_v1';
 export const MAX_WEEKS = 26;
 export const MAX_FEATURE_KEYS = 200;
+export const REGISTERED_FEATURE_IDS = Object.freeze(
+  new Set([
+    'subtitle_overlay',
+    'subtitle_translation',
+    'diagnostics_export',
+    'auto_enabler',
+    'popup_presets',
+    'hotkey_toggle'
+  ])
+);
 
 const FEATURE_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const ISO_WEEK_RE = /^\d{4}-W(?:0[1-9]|[1-4]\d|5[0-3])$/;
+const ISO_DATE_OR_TS_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)?$/;
 const SAFE_VERSION_RE = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,31}$/;
 const VALID_KINDS = new Set(['uses', 'errors', 'timeouts', 'aborts', 'exposures']);
+const ALLOWED_DIAGNOSTIC_KEYS = Object.freeze([
+  'status',
+  'hasVideo',
+  'hookLayer',
+  'cueCount',
+  'targetLang',
+  'displayMode',
+  'fontSize',
+  'backdropOpacity',
+  'bottomOffset',
+  'detectedSourceLang',
+  'rateLimitedRecently',
+  'version'
+]);
 
 // Serialize read-modify-write operations per storage backend to prevent lost updates
 const writeQueues = new WeakMap();
@@ -46,29 +71,50 @@ function nonNegInt(val) {
   return Math.floor(n);
 }
 
+function normalizeUtcDay(raw) {
+  if (raw instanceof Date) {
+    return Number.isNaN(raw.getTime()) ? '' : raw.toISOString().slice(0, 10);
+  }
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!ISO_DATE_OR_TS_RE.test(trimmed)) return '';
+  const parsed = Date.parse(trimmed.length === 10 ? `${trimmed}T00:00:00Z` : trimmed);
+  if (Number.isNaN(parsed)) return '';
+  return new Date(parsed).toISOString().slice(0, 10);
+}
+
 /**
  * Pure weekly counter reducer implementing dragon.telemetry.v1.
- * Enforces allowlisted feature IDs, valid event kinds, and a 26-week rolling cap.
+ * Enforces allowlisted feature IDs, valid event kinds, day-only UTC dates, and a 26-week rolling cap.
  *
  * @param {object|null|undefined} state
- * @param {{ repo?: string, featureId: string, kind?: string, version?: string, now?: Date }} event
+ * @param {{ repo?: string, featureId: string, kind?: string, version?: string, now?: Date, allowedFeatureIds?: Set<string>|null }} event
  * @returns {object|null|undefined}
  */
 export function applyFeatureEvent(
   state,
-  { repo = TELEMETRY_REPO, featureId, kind = 'uses', version = 'dev', now = new Date() }
+  {
+    repo = TELEMETRY_REPO,
+    featureId,
+    kind = 'uses',
+    version = 'dev',
+    now = new Date(),
+    allowedFeatureIds = REGISTERED_FEATURE_IDS
+  }
 ) {
   if (
     !VALID_KINDS.has(kind) ||
     typeof repo !== 'string' ||
     !FEATURE_ID_RE.test(repo) ||
     typeof featureId !== 'string' ||
-    !FEATURE_ID_RE.test(featureId)
+    !FEATURE_ID_RE.test(featureId) ||
+    (allowedFeatureIds && !allowedFeatureIds.has(featureId))
   ) {
     return state;
   }
 
   const ts = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
+  const dayStr = normalizeUtcDay(ts);
   const safeVer = sanitizeVersion(version, 'dev');
   const next = state && typeof state === 'object' ? structuredClone(state) : {};
   const weeks = next.weeks && typeof next.weeks === 'object' ? next.weeks : {};
@@ -90,7 +136,7 @@ export function applyFeatureEvent(
 
   rec[kind] = nonNegInt(rec[kind]) + 1;
   rec.distinct_users = 1;
-  rec.last_used_at = ts.toISOString();
+  rec.last_used_at = dayStr;
   wk.features[featureId] = rec;
   weeks[wkKey] = wk;
 
@@ -103,7 +149,7 @@ export function applyFeatureEvent(
     schema: TELEMETRY_SCHEMA,
     repo,
     source: TELEMETRY_SOURCE,
-    updated_at: rec.last_used_at,
+    updated_at: dayStr,
     weeks
   };
 }
@@ -113,10 +159,13 @@ export function applyFeatureEvent(
  * non-counter fields so it is safe to inspect or pass directly to `dragon prune --telemetry`.
  *
  * @param {object|null|undefined} state
- * @param {{ repo?: string, fallbackVersion?: string }} [options]
+ * @param {{ repo?: string, fallbackVersion?: string, allowedFeatureIds?: Set<string>|null }} [options]
  * @returns {object}
  */
-export function sanitizeTelemetryState(state, { repo = TELEMETRY_REPO, fallbackVersion = '' } = {}) {
+export function sanitizeTelemetryState(
+  state,
+  { repo = TELEMETRY_REPO, fallbackVersion = '', allowedFeatureIds = REGISTERED_FEATURE_IDS } = {}
+) {
   const safeRepo = typeof repo === 'string' && FEATURE_ID_RE.test(repo) ? repo : TELEMETRY_REPO;
   const rawWeeks = state && typeof state === 'object' && state.weeks && typeof state.weeks === 'object'
     ? state.weeks
@@ -139,7 +188,14 @@ export function sanitizeTelemetryState(state, { repo = TELEMETRY_REPO, fallbackV
 
     for (const [fid, rawRec] of Object.entries(rawFeats)) {
       if (featCount >= MAX_FEATURE_KEYS) break;
-      if (!FEATURE_ID_RE.test(fid) || !rawRec || typeof rawRec !== 'object') continue;
+      if (
+        !FEATURE_ID_RE.test(fid) ||
+        (allowedFeatureIds && !allowedFeatureIds.has(fid)) ||
+        !rawRec ||
+        typeof rawRec !== 'object'
+      ) {
+        continue;
+      }
 
       const cleanRec = {
         uses: nonNegInt(rawRec.uses),
@@ -151,10 +207,11 @@ export function sanitizeTelemetryState(state, { repo = TELEMETRY_REPO, fallbackV
       if (rawRec.exposures !== undefined && rawRec.exposures !== null) {
         cleanRec.exposures = nonNegInt(rawRec.exposures);
       }
-      if (typeof rawRec.last_used_at === 'string' && !Number.isNaN(Date.parse(rawRec.last_used_at))) {
-        cleanRec.last_used_at = rawRec.last_used_at;
-        if (!latestUpdatedAt || rawRec.last_used_at > latestUpdatedAt) {
-          latestUpdatedAt = rawRec.last_used_at;
+      const safeDay = normalizeUtcDay(rawRec.last_used_at);
+      if (safeDay) {
+        cleanRec.last_used_at = safeDay;
+        if (!latestUpdatedAt || safeDay > latestUpdatedAt) {
+          latestUpdatedAt = safeDay;
         }
       }
       cleanFeats[fid] = cleanRec;
@@ -181,8 +238,8 @@ export function sanitizeTelemetryState(state, { repo = TELEMETRY_REPO, fallbackV
 }
 
 /**
- * Merges the privacy-safe diagnostics snapshot with the sanitized dragon.telemetry.v1 summary
- * so the clipboard payload is both human-inspectable and directly usable with
+ * Merges an allowlisted privacy-safe diagnostics snapshot with the sanitized dragon.telemetry.v1
+ * summary so the clipboard payload is both human-inspectable and directly usable with
  * `dragon prune max-subtitles --reactivated --telemetry <file>`.
  *
  * @param {object} snapshot
@@ -190,17 +247,24 @@ export function sanitizeTelemetryState(state, { repo = TELEMETRY_REPO, fallbackV
  * @returns {object}
  */
 export function buildDiagnosticsPayload(snapshot = {}, telemetryState = null) {
-  const base = snapshot && typeof snapshot === 'object' ? { ...snapshot } : {};
+  const safeBase = {};
+  if (snapshot && typeof snapshot === 'object') {
+    for (const key of ALLOWED_DIAGNOSTIC_KEYS) {
+      if (Object.prototype.hasOwnProperty.call(snapshot, key) && snapshot[key] !== undefined) {
+        safeBase[key] = snapshot[key];
+      }
+    }
+  }
   const cleanTel = sanitizeTelemetryState(telemetryState, {
     repo: TELEMETRY_REPO,
-    fallbackVersion: typeof base.version === 'string' ? base.version : 'dev'
+    fallbackVersion: typeof safeBase.version === 'string' ? safeBase.version : 'dev'
   });
 
   const payload = {
+    ...safeBase,
     schema: cleanTel.schema,
     repo: cleanTel.repo,
-    source: cleanTel.source,
-    ...base
+    source: cleanTel.source
   };
   if (cleanTel.updated_at) {
     payload.updated_at = cleanTel.updated_at;
@@ -209,20 +273,33 @@ export function buildDiagnosticsPayload(snapshot = {}, telemetryState = null) {
   return payload;
 }
 
+function hasChromeLastError() {
+  return Boolean(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.lastError);
+}
+
 function storageGet(storage, key) {
-  if (!storage || typeof storage.get !== 'function') return Promise.resolve({});
+  if (!storage || typeof storage.get !== 'function') return Promise.resolve({ ok: false, data: {} });
   return new Promise((resolve) => {
     let settled = false;
-    const done = (val) => {
+    const ok = (val) => {
       if (settled) return;
       settled = true;
-      resolve(val && typeof val === 'object' ? val : {});
+      if (hasChromeLastError()) {
+        resolve({ ok: false, data: {} });
+        return;
+      }
+      resolve({ ok: true, data: val && typeof val === 'object' ? val : {} });
+    };
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      resolve({ ok: false, data: {} });
     };
     try {
-      const ret = storage.get([key], done);
-      if (ret && typeof ret.then === 'function') ret.then(done, () => done({}));
+      const ret = storage.get([key], ok);
+      if (ret && typeof ret.then === 'function') ret.then(ok, fail);
     } catch (_) {
-      done({});
+      fail();
     }
   });
 }
@@ -275,13 +352,14 @@ export async function readLocalTelemetry(storageLocal, options = {}) {
   if (pending) {
     await pending;
   }
-  const data = await storageGet(storageLocal, TELEMETRY_STORAGE_KEY);
-  return sanitizeTelemetryState(data[TELEMETRY_STORAGE_KEY], options);
+  const res = await storageGet(storageLocal, TELEMETRY_STORAGE_KEY);
+  return sanitizeTelemetryState(res.ok ? res.data[TELEMETRY_STORAGE_KEY] : null, options);
 }
 
 /**
  * Records a single local-only feature event in chrome.storage.local using a serialized
- * per-storage queue so concurrent calls never lose increments.
+ * per-storage queue so concurrent calls never lose increments and failed reads never
+ * overwrite existing history.
  *
  * @param {object|null|undefined} storageLocal
  * @param {{ repo?: string, featureId: string, kind?: string, version?: string, now?: Date }} event
@@ -293,8 +371,11 @@ export function recordLocalTelemetryEvent(storageLocal, event) {
   }
   const prev = writeQueues.get(storageLocal) || Promise.resolve();
   const nextOp = prev.then(async () => {
-    const data = await storageGet(storageLocal, TELEMETRY_STORAGE_KEY);
-    const current = data[TELEMETRY_STORAGE_KEY];
+    const readRes = await storageGet(storageLocal, TELEMETRY_STORAGE_KEY);
+    if (!readRes.ok) {
+      return null;
+    }
+    const current = readRes.data[TELEMETRY_STORAGE_KEY];
     const updated = applyFeatureEvent(current, {
       repo: event.repo || TELEMETRY_REPO,
       featureId: event.featureId,

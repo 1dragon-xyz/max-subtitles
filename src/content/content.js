@@ -439,9 +439,24 @@
     });
   }
 
+  const SETTING_STORAGE_KEYS = [
+    'enabled',
+    'targetLang',
+    'displayMode',
+    'fontSize',
+    'backdropOpacity',
+    'bottomOffset'
+  ];
+
   if (chrome.storage && chrome.storage.onChanged) {
     chrome.storage.onChanged.addListener((changes, areaName) => {
       if (areaName !== 'sync' && areaName !== 'local') return;
+      if (
+        !changes ||
+        !SETTING_STORAGE_KEYS.some((key) => Object.prototype.hasOwnProperty.call(changes, key))
+      ) {
+        return;
+      }
       const merged = {
         enabled: changes.enabled !== undefined ? changes.enabled.newValue : state.enabled,
         targetLang: changes.targetLang !== undefined ? changes.targetLang.newValue : state.targetLang,

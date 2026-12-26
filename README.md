@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Unofficial open-source browser extension for HBO Max &amp; Max.com (Manifest V3) · MIT License</strong><br/>
-  16 languages · Dual &amp; Translated modes · Chrome &amp; Edge · Zero account · Zero telemetry
+  16 languages · Dual &amp; Translated modes · Chrome &amp; Edge · Zero account · Zero remote telemetry
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
 
 ---
 
-> **What is Max Subtitles?** An unofficial, MIT-licensed browser extension for **Google Chrome and Microsoft Edge** that renders clean translated or **dual (bilingual) subtitles in 16 languages** directly inside the **HBO Max / Max.com** player — with a live Cinema Console preview, instant local replay caching, zero login wall, zero subscription caps, and zero telemetry.
+> **What is Max Subtitles?** An unofficial, MIT-licensed browser extension for **Google Chrome and Microsoft Edge** that renders clean translated or **dual (bilingual) subtitles in 16 languages** directly inside the **HBO Max / Max.com** player — with a live Cinema Console preview, instant local replay caching, zero login wall, zero subscription caps, and zero remote telemetry.
 
 <p align="center">
   <a href="https://chromewebstore.google.com/detail/dgmgponbfdailblepokelhffggnfhanj">
@@ -71,7 +71,7 @@ Clone https://github.com/1dragon-xyz/max-subtitles, run `npm test && npm run bui
 
 | Approach for HBO Max Subtitles | Dual (Bilingual) Mode | Account / Paywall | Player Cleanliness | Privacy &amp; Open Source |
 | :--- | :--- | :--- | :--- | :--- |
-| **Max Subtitles (`v1.1.0`)** | **Yes (16 languages + RTL)** | **None (100% free)** | **Cinema bar only** | **MIT · Zero telemetry** |
+| **Max Subtitles (`v1.1.0`)** | **Yes (16 languages + RTL)** | **None (100% free)** | **Cinema bar only** | **MIT · Zero remote telemetry** |
 | Built-in Browser Page Translate | No (mangles menus) | None | Often breaks player UI | Closed / browser-managed |
 | Paywalled Study Extensions | Usually paid tier | Login + monthly fee | Sidebars &amp; popups | Closed source + tracking |
 
@@ -93,7 +93,7 @@ Yes. Install directly from the [Chrome Web Store](https://chromewebstore.google.
 <details>
 <summary><strong>Do I need an account, API key, or subscription?</strong></summary>
 
-No. Max Subtitles works out of the box with zero signup, zero credit caps, and zero telemetry. Dialogue lines are translated on the fly via Google's public translation endpoint (`translate.googleapis.com`) and cached locally per language so rewound scenes display immediately.
+No. Max Subtitles works out of the box with zero signup, zero credit caps, and zero remote telemetry. Dialogue lines are translated on the fly via Google's public translation endpoint (`translate.googleapis.com`) and cached locally per language so rewound scenes display immediately.
 </details>
 
 <details>

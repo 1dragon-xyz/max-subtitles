@@ -5,6 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   MAX_WEEKS,
+  REGISTERED_FEATURE_IDS,
   TELEMETRY_REPO,
   TELEMETRY_SCHEMA,
   TELEMETRY_SOURCE,
@@ -60,17 +61,22 @@ test('isoWeekKey and applyFeatureEvent - weekly reducer, validation, and 26-week
   assert.strictEqual(state.schema, TELEMETRY_SCHEMA);
   assert.strictEqual(state.repo, TELEMETRY_REPO);
   assert.strictEqual(state.source, TELEMETRY_SOURCE);
-  assert.strictEqual(state.updated_at, '2026-12-26T05:00:00.000Z');
+  assert.strictEqual(state.updated_at, '2026-12-26');
   assert.strictEqual(state.weeks['2026-W52'].version, '1.1.0');
   assert.strictEqual(state.weeks['2026-W52'].active_users, 1);
   assert.strictEqual(state.weeks['2026-W52'].features.subtitle_overlay.uses, 2);
   assert.strictEqual(state.weeks['2026-W52'].features.subtitle_overlay.distinct_users, 1);
+  assert.strictEqual(state.weeks['2026-W52'].features.subtitle_overlay.last_used_at, '2026-12-26');
   assert.strictEqual(state.weeks['2026-W52'].features.auto_enabler.errors, 1);
   assert.strictEqual(state.weeks['2026-W52'].features.popup_presets.exposures, 1);
 
-  // Rejects invalid feature IDs, repo names, and event kinds without mutating state
+  // Rejects invalid, unregistered, or unknown-kind feature events without mutating state
   assert.strictEqual(
     applyFeatureEvent(state, { repo: TELEMETRY_REPO, featureId: '<script>bad</script>', kind: 'uses', now }),
+    state
+  );
+  assert.strictEqual(
+    applyFeatureEvent(state, { repo: TELEMETRY_REPO, featureId: 'the-sopranos-s01e01', kind: 'uses', now }),
     state
   );
   assert.strictEqual(
@@ -120,6 +126,11 @@ test('sanitizeTelemetryState and buildDiagnosticsPayload - strips PII/junk and p
             videoTitle: 'The Sopranos S01E01',
             url: 'https://play.max.com/video/12345'
           },
+          auto_enabler: {
+            uses: 1,
+            last_used_at: 'Watching Sopranos 5'
+          },
+          'the-sopranos-s01e01': { uses: 5 },
           'INVALID KEY!': { uses: 100 }
         }
       }
@@ -131,16 +142,22 @@ test('sanitizeTelemetryState and buildDiagnosticsPayload - strips PII/junk and p
   assert.strictEqual(clean.repo, TELEMETRY_REPO);
   assert.strictEqual(clean.source, TELEMETRY_SOURCE);
   assert.deepStrictEqual(Object.keys(clean.weeks), ['2026-W52']);
-  assert.deepStrictEqual(Object.keys(clean.weeks['2026-W52'].features), ['subtitle_overlay']);
+  assert.deepStrictEqual(Object.keys(clean.weeks['2026-W52'].features).sort(), ['auto_enabler', 'subtitle_overlay']);
   assert.strictEqual(clean.weeks['2026-W52'].active_users, 1);
   assert.strictEqual(clean.weeks['2026-W52'].features.subtitle_overlay.uses, 4);
   assert.strictEqual(clean.weeks['2026-W52'].features.subtitle_overlay.errors, 0);
+  assert.strictEqual(clean.weeks['2026-W52'].features.subtitle_overlay.last_used_at, '2026-12-26');
+  assert.strictEqual('last_used_at' in clean.weeks['2026-W52'].features.auto_enabler, false);
   assert.strictEqual('videoTitle' in clean.weeks['2026-W52'].features.subtitle_overlay, false);
   assert.strictEqual('url' in clean.weeks['2026-W52'].features.subtitle_overlay, false);
   assert.strictEqual('extraLeak' in clean.weeks['2026-W52'], false);
 
   const diag = buildDiagnosticsPayload(
     {
+      schema: 'spoofed.schema',
+      repo: 'spoofed-repo',
+      url: 'https://play.max.com/video/secret',
+      videoTitle: 'Secret Episode',
       status: 'active',
       hasVideo: true,
       hookLayer: 'hook',
@@ -154,6 +171,8 @@ test('sanitizeTelemetryState and buildDiagnosticsPayload - strips PII/junk and p
   assert.strictEqual(diag.schema, TELEMETRY_SCHEMA);
   assert.strictEqual(diag.repo, TELEMETRY_REPO);
   assert.strictEqual(diag.source, TELEMETRY_SOURCE);
+  assert.strictEqual('url' in diag, false);
+  assert.strictEqual('videoTitle' in diag, false);
   assert.strictEqual(diag.status, 'active');
   assert.strictEqual(diag.cueCount, 24);
   assert.strictEqual(diag.version, '1.1.0');
@@ -516,6 +535,7 @@ test('features.json - registers core, vital_rare, and optional features with val
   assert.strictEqual(reg.features.auto_enabler.criticality, 'optional');
   assert.strictEqual(reg.features.popup_presets.criticality, 'optional');
   assert.strictEqual(reg.features.hotkey_toggle.criticality, 'optional');
+  assert.deepStrictEqual(Object.keys(reg.features).sort(), Array.from(REGISTERED_FEATURE_IDS).sort());
 
   for (const [fid, meta] of Object.entries(reg.features)) {
     assert.match(fid, /^[a-z0-9][a-z0-9._-]{0,63}$/);
@@ -575,7 +595,7 @@ test('service-worker runtime - records subtitle_translation errors on HTTP 500 a
 
   globalThis.fetch = async (url) => {
     const q = new URL(url).searchParams.get('q');
-    if (q === 'TRIGGER_500') return { ok: false, status: 500 };
+    if (q && q.startsWith('TRIGGER_500')) return { ok: false, status: 500 };
     if (q === 'TRIGGER_429') return { ok: false, status: 429 };
     return { ok: true, status: 200, json: async () => [[['Xin chào', q]]] };
   };
@@ -610,20 +630,93 @@ test('service-worker runtime - records subtitle_translation errors on HTTP 500 a
     await new Promise((resolve) => {
       onMessage({ type: 'TRANSLATE_CUE', text: 'TRIGGER_500', sourceLang: 'en', targetLang: 'vi' }, {}, resolve);
     });
+    // Second 500 within 60s and prewarm 500 must be throttled / excluded
+    await new Promise((resolve) => {
+      onMessage({ type: 'TRANSLATE_CUE', text: 'TRIGGER_500_B', sourceLang: 'en', targetLang: 'vi' }, {}, resolve);
+    });
+    await new Promise((resolve) => {
+      onMessage(
+        { type: 'TRANSLATE_CUE', text: 'TRIGGER_500_PRE', sourceLang: 'en', targetLang: 'vi', isPrewarm: true },
+        {},
+        resolve
+      );
+    });
     await new Promise((resolve) => {
       onMessage({ type: 'TRANSLATE_CUE', text: 'TRIGGER_429', sourceLang: 'en', targetLang: 'vi' }, {}, resolve);
     });
 
+    // Unregistered feature ID and foreign sender.id must be rejected
+    const badFeat = await new Promise((resolve) => {
+      onMessage({ type: 'RECORD_TELEMETRY', featureId: 'the-sopranos-s01e01', kind: 'uses' }, {}, resolve);
+    });
+    assert.strictEqual(badFeat.ok, false);
+
+    globalThis.chrome.runtime.id = 'max-subtitles-ext-id';
+    let foreignResp = null;
+    onMessage(
+      { type: 'RECORD_TELEMETRY', featureId: 'subtitle_overlay', kind: 'uses' },
+      { id: 'other-extension-id' },
+      (r) => {
+        foreignResp = r;
+      }
+    );
+    assert.strictEqual(foreignResp.ok, false);
+
     const getResp = await new Promise((resolve) => {
-      onMessage({ type: 'GET_TELEMETRY' }, {}, resolve);
+      onMessage({ type: 'GET_TELEMETRY' }, { id: 'max-subtitles-ext-id' }, resolve);
     });
     const currentWeek = isoWeekKey(new Date());
     const rec = getResp.telemetry.weeks[currentWeek].features.subtitle_translation;
     assert.strictEqual(rec.errors, 1);
     assert.strictEqual(rec.timeouts, 1);
     assert.strictEqual(rec.uses, 0);
+    assert.strictEqual('the-sopranos-s01e01' in getResp.telemetry.weeks[currentWeek].features, false);
   } finally {
     globalThis.fetch = prevFetch;
+    if (prevChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = prevChrome;
+  }
+});
+
+test('recordLocalTelemetryEvent - skips write on failed storage read so existing history is never erased', async () => {
+  const prevChrome = globalThis.chrome;
+  let setCalls = 0;
+
+  // 1. Rejected Promise read must abort without writing
+  const failingPromiseStorage = {
+    get: async () => {
+      throw new Error('Quota/IO read failure');
+    },
+    set: async () => {
+      setCalls++;
+    }
+  };
+  const res1 = await recordLocalTelemetryEvent(failingPromiseStorage, {
+    featureId: 'subtitle_overlay',
+    kind: 'uses',
+    version: '1.1.0'
+  });
+  assert.strictEqual(res1, null);
+  assert.strictEqual(setCalls, 0);
+
+  // 2. Callback read with chrome.runtime.lastError must abort without writing
+  globalThis.chrome = { runtime: { lastError: { message: 'Storage corrupted' } } };
+  try {
+    const failingCallbackStorage = {
+      get: (_keys, cb) => cb({}),
+      set: (_items, cb) => {
+        setCalls++;
+        cb();
+      }
+    };
+    const res2 = await recordLocalTelemetryEvent(failingCallbackStorage, {
+      featureId: 'subtitle_overlay',
+      kind: 'uses',
+      version: '1.1.0'
+    });
+    assert.strictEqual(res2, null);
+    assert.strictEqual(setCalls, 0);
+  } finally {
     if (prevChrome === undefined) delete globalThis.chrome;
     else globalThis.chrome = prevChrome;
   }
@@ -640,6 +733,7 @@ test('content.js runtime - emits subtitle_overlay once per video session and hot
   const intervals = [];
   const winListeners = {};
   const docListeners = {};
+  const storageChangedListeners = [];
   const runtimeMessages = [];
   const overlayNodes = new Map();
 
@@ -747,7 +841,7 @@ test('content.js runtime - emits subtitle_overlay once per video session and hot
         get: (_k, cb) => cb({ enabled: true, targetLang: 'vi', displayMode: 'dual', fontSize: 24 }),
         set: () => {}
       },
-      onChanged: { addListener: () => {} }
+      onChanged: { addListener: (fn) => storageChangedListeners.push(fn) }
     },
     runtime: {
       getURL: (rel) => pathToFileURL(path.join(ROOT_DIR, rel)).href,
@@ -786,6 +880,22 @@ test('content.js runtime - emits subtitle_overlay once per video session and hot
     for (const fn of videoListeners.timeupdate || []) fn();
     fakeVideo.currentTime = 5.0;
     for (const fn of videoListeners.timeupdate || []) fn();
+
+    // Telemetry writes to chrome.storage.local must NOT re-trigger settings sync or auto-capture loop
+    fakeVideo.textTracks = {
+      length: 1,
+      0: { kind: 'subtitles', language: 'en', label: 'English', mode: 'disabled' },
+      addEventListener() {}
+    };
+    const msgCountBeforeStorageChange = runtimeMessages.length;
+    for (const fn of storageChangedListeners) {
+      fn({ [TELEMETRY_STORAGE_KEY]: { newValue: { schema: TELEMETRY_SCHEMA, weeks: {} } } }, 'local');
+    }
+    await new Promise((r) => setTimeout(r, 30));
+    const autoEnablerAfterChange = runtimeMessages
+      .slice(msgCountBeforeStorageChange)
+      .filter((m) => m.type === 'RECORD_TELEMETRY' && m.featureId === 'auto_enabler');
+    assert.strictEqual(autoEnablerAfterChange.length, 0, 'Telemetry storage changes must never trigger auto_enabler capture loop');
 
     // Press Alt+S to toggle subtitles off
     let prevented = false;
