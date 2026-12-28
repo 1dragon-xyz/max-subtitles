@@ -12,7 +12,7 @@ import os
 import sys
 import zipfile
 
-# Fixed deterministic ZIP timestamp (2026-01-01 00:00:00) so local Outbox SHA-256 == CI SHA-256
+# Fixed deterministic ZIP timestamp (2026-01-01 00:00:00) so local build SHA-256 == CI SHA-256
 FIXED_ZIP_DATE_TIME = (2026, 1, 1, 0, 0, 0)
 NORMALIZED_FILE_ATTR = (0o100644 & 0xFFFF) << 16
 

@@ -61,7 +61,7 @@
   1. **GitHub Release `v1.1.0` (Published `2026-12-22`):** `v1.1.0` live on GitHub with `.zip`, `SHA256SUMS.txt`, Sigstore attestation, and release notes; Outbox retired in favor of Two-Wall interactive chat `APPROVE`.
   2. **Chrome Web Store (`dgmgponbfdailblepokelhffggnfhanj`, Live `2026-12-22`):** `v1.1.0` uploaded, listing metadata/assets updated, approved, and published.
   3. **Microsoft Edge Add-ons (`ploknfljakbefpdhkecjafnljnpepdld`, Live `2026-12-25`):** `v1.1.0` approved and published; AlternativeTo submitted `2026-12-25` (awaiting listing approval).
-  4. **Portfolio Sync & Stealth Posture:** `1dragon.xyz` updated with live CWS and Edge URLs; X and LinkedIn drafts remain held per Stealth Organic Discovery posture (`wave-b-runbook.md`).
+  4. **Portfolio Sync & Stealth Posture:** `1dragon.xyz` updated with live CWS and Edge URLs; X and LinkedIn drafts remain held per Stealth Organic Discovery posture (see `onedragon/design/max-subtitles/launch-v1.1.0/wave-b-runbook.md`).
 - [x] **5. Automated Post-Ship Watchers Armed (`release_gates.json`):**
   Verified active: `max-subtitles-v1.1.0-7d-retro` (due `2026-12-29`), `max-subtitles-v1.1.0-cws-users`, `max-subtitles-v1.1.0-cws-ratings`, `max-subtitles-v1.1.0-edge-users`, `max-subtitles-v1.1.0-edge-ratings`, and `max-subtitles-v1.1.0-reactivation` (`max-subtitles-v1.1.0-edge-live` and `max-subtitles-v1.1.0-edge-followup` acked `2026-12-25`).
 
