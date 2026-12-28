@@ -67,5 +67,5 @@
 ## 5. Distribution, As-Is Posture & Growth Loop
 - **Readiness Stage:** `one-shot public release` (`v1.1.0`) — released complete and unmaintained by default (as-is MIT freeware); future updates are reconsidered only if meaningful community feedback accumulates via GitHub Issues.
 - **Native Channels:** Chrome Web Store localized search listings (16 locales, `$0` organic SEO), GitHub MIT release + 5-step `.zip` quickstart, and single feedback link (`github.com/1dragon-xyz/max-subtitles/issues`).
-- **Growth Accounting & Quarantine Wall:** Track `Reach -> Attempts -> Confirmed Completions` (`unknown` stays `unknown`; zero fabricated reviews or metrics). Stage every external push, CWS upload/publish, or post through Outbox approval before execution.
+- **Growth Accounting & Approval Wall:** Track `Reach -> Attempts -> Confirmed Completions` (`unknown` stays `unknown`; zero fabricated reviews or metrics). Require explicit interactive owner chat `APPROVE` before any external push, CWS/Edge upload or publish, or public post.
 - **Umbrella Conventions:** See `/home/anhdhnguyen/code/onedragon/design/design-system.md`.

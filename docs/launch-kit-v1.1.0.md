@@ -1,7 +1,7 @@
 # Max Subtitles `v1.1.0` — One-Shot Brand, Launch & Growth Kit
 
 > **Posture:** Well-rounded **one-shot public release** (`MIT`, free, as-is / unmaintained by default). Zero ongoing maintenance burden unless organic community comments/issues show real demand.
-> **Quarantine Rule:** Outbox retired; every external action below (GitHub push, CWS/Edge publish, `1dragon.xyz` deploy, or social share) follows the Two-Wall Safety Contract (`LEDGER.md`) and requires explicit interactive chat `APPROVE`.
+> **Approval Rule:** Every external action below (GitHub push, CWS/Edge publish, `1dragon.xyz` deploy, or social share) follows the Two-Wall Safety Contract (`LEDGER.md`) and requires explicit interactive chat `APPROVE`.
 
 ---
 

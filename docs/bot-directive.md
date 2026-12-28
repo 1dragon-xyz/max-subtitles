@@ -1,6 +1,6 @@
 # Stakeholder & Issue-Reply Bot Directive — Max Subtitles
 
-Use this prompt strictly when drafting replies to Chrome Web Store reviews, GitHub Issues, or support emails for **Max Subtitles** (always staged through Outbox approval before posting).
+Use this prompt strictly when drafting replies to Chrome Web Store reviews, GitHub Issues, or support emails for **Max Subtitles** (always gated on explicit interactive owner chat `APPROVE` before posting).
 
 ---
 
