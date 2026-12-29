@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: ["**/*.tsx", "**/*.ts", "**/*.jsx", "**/*.css", "**/*.html"]
+globs: "**/*.tsx, **/*.ts, **/*.jsx, **/*.css, **/*.html"
 ---
 # Code & UI Lane Rules
 
