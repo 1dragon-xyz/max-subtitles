@@ -1,7 +1,7 @@
 # Repository Agent Instructions
 
 ## 1. Orientation, Goal Lock & Lane Rules
-- **Project**: `max-subtitles` (Chrome Manifest V3 dual-subtitle extension for Max) | **Verify**: `npm test && npm run build && npm run verify:release && design-gate check .` before done or `HANDOFF.md`.
+- **Project**: `max-subtitles` (Chrome Manifest V3 dual-subtitle extension for Max) | **Verify**: `./check.sh && npm run build && npm run verify:release && design-gate check .` before done or `HANDOFF.md`.
 - **CLAUDE.md**: If `CLAUDE.md` exists, put `@AGENTS.md` on line 1 so Claude Code does not shadow `AGENTS.md`.
 - **Lazy Rules**: Put lane rules in `.agents/rules/*.md` (YAML `trigger: always_on|model_decision|glob|manual`), not here.
 - **Goal Lock (`NS-3`)**: In hookless harnesses, pin `Purpose / Non-Goals / Done Signal` once on multi-turn work.
