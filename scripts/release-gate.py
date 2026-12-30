@@ -17,7 +17,7 @@ import subprocess
 import sys
 import zipfile
 import zlib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -146,7 +146,17 @@ BINARY_EXTS = frozenset({
 })
 BANNED_ZIP_SECRET_EXTS = frozenset({".pem", ".key", ".p12", ".pfx", ".jks"})
 MAX_ZIP_SCAN_BYTES = 2 * 1024 * 1024
+MAX_PNG_DECOMPRESSED_BYTES = 4 * 1024 * 1024
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
+
+
+def _read_zip_member_bounded(zf: zipfile.ZipFile, zi: zipfile.ZipInfo, max_bytes: int) -> bytes | None:
+    """Stream up to `max_bytes` from a specific ZipInfo object; return None if it exceeds the cap."""
+    with zf.open(zi, "r") as fh:
+        data = fh.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        return None
+    return data
 
 
 def _inspect_zip_artifact(
@@ -155,16 +165,35 @@ def _inspect_zip_artifact(
     *,
     failures: list[str],
     checks: dict[str, Any],
+    source_dir: Path | None = None,
 ) -> dict[str, Any] | None:
-    """Inspect a packaged zip for reproducibility, banned markers/keys, manifest files, MV3 remote code, and secrets."""
+    """Inspect a packaged zip for reproducibility, zip-slip/symlinks, banned markers/keys, manifest files, MV3 remote code, secrets, and optional source parity."""
     if not target_zip.is_file():
         failures.append(f"MISSING_ZIP:{target_zip}")
         return None
     sha = sha256_file(target_zip)
     checks.setdefault("zip_path", str(target_zip))
     checks.setdefault("zip_sha256", sha)
+    src_root = source_dir.resolve() if (source_dir is not None and source_dir.is_dir()) else None
     with zipfile.ZipFile(target_zip, "r") as zf:
         infos = zf.infolist()
+        unsafe_names: set[str] = set()
+        seen_names: set[str] = set()
+        for zi in infos:
+            nm = zi.filename
+            if nm in seen_names:
+                failures.append(f"DUPLICATE_ZIP_ENTRY:{nm}")
+                unsafe_names.add(nm)
+                continue
+            seen_names.add(nm)
+            if "\\" in nm or nm.startswith("/") or ".." in PurePosixPath(nm).parts:
+                failures.append(f"ZIP_PATH_TRAVERSAL:{nm}")
+                unsafe_names.add(nm)
+                continue
+            if ((zi.external_attr >> 16) & 0o170000) == 0o120000:
+                failures.append(f"ZIP_SYMLINK_ENTRY:{nm}")
+                unsafe_names.add(nm)
+                continue
         names = {zi.filename for zi in infos}
         timestamps = {zi.date_time for zi in infos if not zi.is_dir()}
         if len(timestamps) > 1:
@@ -176,14 +205,19 @@ def _inspect_zip_artifact(
             if Path(nm).suffix.lower() in BANNED_ZIP_SECRET_EXTS:
                 failures.append(f"BANNED_ZIP_SECRET_FILE:{nm}")
 
+        manifest_zi = next((zi for zi in infos if not zi.is_dir() and zi.filename == "manifest.json"), None)
         effective_manifest = manifest
-        if effective_manifest is None and "manifest.json" in names:
-            try:
-                parsed = json.loads(zf.read("manifest.json").decode("utf-8"))
-                if isinstance(parsed, dict):
-                    effective_manifest = parsed
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                failures.append(f"INVALID_ZIP_MANIFEST:{target_zip.name}:{exc}")
+        if effective_manifest is None and manifest_zi is not None and "manifest.json" not in unsafe_names:
+            raw_manifest = _read_zip_member_bounded(zf, manifest_zi, MAX_ZIP_SCAN_BYTES)
+            if raw_manifest is None:
+                failures.append(f"ZIP_ENTRY_TOO_LARGE:{target_zip.name}:manifest.json")
+            else:
+                try:
+                    parsed = json.loads(raw_manifest.decode("utf-8"))
+                    if isinstance(parsed, dict):
+                        effective_manifest = parsed
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    failures.append(f"INVALID_ZIP_MANIFEST:{target_zip.name}:{exc}")
 
         if effective_manifest is not None:
             # Verify manifest-referenced files exist inside zip
@@ -210,14 +244,35 @@ def _inspect_zip_artifact(
                 if rf not in names:
                     failures.append(f"ZIP_MISSING_MANIFEST_FILE:{rf}")
 
-        # Remote-code & secret scan inside packaged text and extensionless files
+        # Bounded read, optional source-to-zip byte parity, remote-code, and secret scan
         for zi in infos:
-            if zi.is_dir() or zi.file_size > MAX_ZIP_SCAN_BYTES:
+            if zi.is_dir() or zi.filename in unsafe_names:
                 continue
+            need_parity = src_root is not None and zi.filename != "manifest.json"
             ext = Path(zi.filename).suffix.lower()
-            if ext in BINARY_EXTS:
+            need_scan = ext not in BINARY_EXTS
+            if not need_parity and not need_scan:
                 continue
-            raw_bytes = zf.read(zi.filename)
+            if zi.file_size > MAX_ZIP_SCAN_BYTES:
+                failures.append(f"ZIP_ENTRY_TOO_LARGE:{target_zip.name}:{zi.filename}")
+                continue
+            raw_bytes = _read_zip_member_bounded(zf, zi, MAX_ZIP_SCAN_BYTES)
+            if raw_bytes is None:
+                failures.append(f"ZIP_ENTRY_TOO_LARGE:{target_zip.name}:{zi.filename}")
+                continue
+            if need_parity:
+                src_file = source_dir / zi.filename  # type: ignore[operator]
+                try:
+                    src_resolved = src_file.resolve()
+                    in_root = src_resolved.is_relative_to(src_root)
+                except OSError:
+                    in_root = False
+                if not in_root or src_file.is_symlink() or not src_file.is_file():
+                    failures.append(f"ZIP_SOURCE_MISSING:{target_zip.name}:{zi.filename}")
+                elif raw_bytes != src_file.read_bytes():
+                    failures.append(f"ZIP_SOURCE_DRIFT:{target_zip.name}:{zi.filename}")
+            if not need_scan:
+                continue
             if b"\x00" in raw_bytes:
                 continue
             content = raw_bytes.decode("utf-8", errors="replace")
@@ -270,9 +325,16 @@ def parse_png_info(path: Path) -> dict[str, Any]:
             elif ctype == b"IEND":
                 break
             pos = cend + 4
-        raw = zlib.decompress(b"".join(idat_parts))
+        decomp = zlib.decompressobj()
+        raw = decomp.decompress(b"".join(idat_parts), MAX_PNG_DECOMPRESSED_BYTES)
+        if decomp.unconsumed_tail or not decomp.eof:
+            raise ValueError(
+                f"PNG IDAT decompressed payload exceeds {MAX_PNG_DECOMPRESSED_BYTES} bytes or is truncated"
+            )
         bpp = 4
         stride = width * bpp
+        if len(raw) < height * (1 + stride):
+            raise ValueError("PNG IDAT decompressed payload shorter than image dimensions")
         prev = bytearray(stride)
         min_x, min_y, max_x, max_y = width, height, -1, -1
         idx = 0
@@ -563,9 +625,11 @@ def run_gate(
         elif version and (repo / "dist").is_dir():
             desktop_zips = sorted((repo / "dist").glob(f"*-v{version}.zip"))
         if desktop_zips:
+            ext_dir = repo / "extension"
+            src_dir = ext_dir if ext_dir.is_dir() else None
             artifacts: list[dict[str, Any]] = []
             for zp in desktop_zips:
-                info = _inspect_zip_artifact(zp, None, failures=failures, checks=checks)
+                info = _inspect_zip_artifact(zp, None, failures=failures, checks=checks, source_dir=src_dir)
                 if info is not None:
                     artifacts.append(info)
             checks["zip_artifacts"] = artifacts
