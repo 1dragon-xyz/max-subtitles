@@ -15,3 +15,4 @@
 ## 4. Turn-1 Resume, Freshness & Security
 - Read `HANDOFF.md` on Turn 1 (`STATUS: IDLE` -> orient from live repo; otherwise verify `Branch`/`Base Commit` vs `git log`). Clear to `STATUS: IDLE` on completion/merge.
 - Never store keys, tokens, PII, raw logs, or untrusted scrapes in `AGENTS.md`, `.agents/rules/`, or `HANDOFF.md`.
+- **Why-Comments:** Add brief `# why:` / `// why:` comments on non-inferable invariants and fail-closed guards so refactors do not strip them.
