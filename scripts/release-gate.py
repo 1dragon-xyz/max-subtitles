@@ -84,6 +84,9 @@ PUBLIC_HOST_PATH_RE = re.compile(
     r"/(?:home|Users)/anhdhnguyen\b|[A-Za-z]:\\Users\\anhdh|\bonedragon-os\b|\bSHIP_PLAYBOOK_TEMPLATE\.md\b",
     re.I,
 )
+PUBLIC_PII_RE = re.compile(
+    r"(?i:\banhdhnguyen@gmail\.com\b)|\b[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}\b"
+)
 PUBLIC_TEXT_EXEMPT = frozenset({
     "scripts/release-gate.py",
     ".github/workflows/repo-hygiene.yml",
@@ -477,6 +480,8 @@ def run_gate(
                         break
             if is_public and PUBLIC_HOST_PATH_RE.search(body):
                 failures.append(f"PUBLIC_HOST_PATH_LEAK:{norm_rel}")
+            if is_public and PUBLIC_PII_RE.search(body):
+                failures.append(f"PUBLIC_PII_LEAK:{norm_rel}")
 
     # 3. Version & tag parity
     version = ""
