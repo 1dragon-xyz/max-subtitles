@@ -155,8 +155,8 @@ export function applyFeatureEvent(
 }
 
 /**
- * Produces a compact, sanitized dragon.telemetry.v1 object stripped of any invalid keys or
- * non-counter fields so it is safe to inspect or pass directly to `dragon prune --telemetry`.
+ * Produces a compact, sanitized telemetry object stripped of any invalid keys or
+ * non-counter fields so it is safe to inspect or share in local diagnostics.
  *
  * @param {object|null|undefined} state
  * @param {{ repo?: string, fallbackVersion?: string, allowedFeatureIds?: Set<string>|null }} [options]
@@ -238,9 +238,8 @@ export function sanitizeTelemetryState(
 }
 
 /**
- * Merges an allowlisted privacy-safe diagnostics snapshot with the sanitized dragon.telemetry.v1
- * summary so the clipboard payload is both human-inspectable and directly usable with
- * `dragon prune max-subtitles --reactivated --telemetry <file>`.
+ * Merges an allowlisted privacy-safe diagnostics snapshot with the sanitized telemetry
+ * summary so the clipboard payload is human-inspectable and safe to attach to an issue.
  *
  * @param {object} snapshot
  * @param {object|null|undefined} telemetryState

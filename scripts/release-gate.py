@@ -22,13 +22,18 @@ from typing import Any
 
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("openai_key", re.compile(r"\bsk-(?:live|proj|test)-[A-Za-z0-9_-]{12,}\b")),
+    ("stripe_key", re.compile(r"\bsk_(?:live|test)_[A-Za-z0-9]{16,}\b")),
     ("github_token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}\b")),
     ("github_pat", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b")),
+    ("slack_token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b")),
     ("aws_key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("gcp_key", re.compile(r"\bAIza[0-9A-Za-z_-]{20,}\b")),
+    ("notion_token", re.compile(r"\bntn_[A-Za-z0-9]{20,}\b")),
+    ("telegram_token", re.compile(r"\b\d{8,10}:AA[A-Za-z0-9_-]{30,}\b")),
+    ("db_url_password", re.compile(r"\b(?:postgres|postgresql|mysql|mongodb(?:\+srv)?|redis)://[^:\s/@]+:[^@\s/]{8,}@")),
     ("private_key", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
 )
-PLACEHOLDER_RE = re.compile(r"(?i)(?:placeholder|example|dummy|redacted|fake|xxx+)")
+PLACEHOLDER_RE = re.compile(r"(?i)(?:placeholder|example|dummy|redacted|fake|changeme|sample|xxx+)")
 
 REMOTE_CODE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("eval_call", re.compile(r"(?<![A-Za-z0-9_$.])eval\s*\(")),
@@ -51,14 +56,181 @@ BANNED_ZIP_MARKERS = (
 )
 
 BANNED_TRACKED_RE = re.compile(
-    r"(?:^|/)\.env(?:$|\.(?!example$|sample$|template$))|"
+    r"(?:^|/)\.env(?:$|\.)|"
+    r"(?:^|/)[^/]+\.env$|"
     r"(?:^|/)\.dev\.vars(?:$|\.)|"
-    r"(?:^|/)(?:\.pop-res|\.gemini|stitch-output)(?:/|$)|"
-    r"(?:^|/)credentials\.json$"
+    r"\.(?:pem|key|p12|pfx|jks|tfstate|tfstate\.backup)$|"
+    r"(?:^|/)\.terraform(?:/|$)|"
+    r"(?:^|/)(?:credentials\.json|[^/]+_state\.json|id_rsa|id_ed25519)$|"
+    r"(?:^|/)\.security-audit/receipts\.json$|"
+    r"(?:^|/)\.qa-unverified\.json$|"
+    r"(?:^|/)(?:\.pop-res|\.gemini|stitch-output|\.claude|\.cursor|\.windsurf|\.codex|\.t3|\.kilo|\.kilocode|\.crush|\.playwright-mcp)(?:/|$)|"
+    r"(?:^|/)(?:claude\.local\.md|\.cursorrules|\.windsurfrules|\.mcp\.json|\.aider[^/]*)$|"
+    r"(?:^|/)(?:tmp|temp|\.tmp|\.temp|scratch|_scratch|__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|playwright-report|test-results|\.playwright|node_modules|\.venv|\.next|\.vercel|\.wrangler)(?:/|$)|"
+    r"(?:^|/)(?:\.ds_store|thumbs\.db)$|"
+    r"\.(?:pyc|pyo|swp|swo|bak|orig|tmp|log|sqlite|sqlite3|sqlite-wal|sqlite-shm|db-wal|db-shm|crx)$",
+    re.I,
+)
+ALLOWED_ENV_RE = re.compile(r"(?:^|/)(?:\.|[^/]+\.)?env\.(?:example|sample|template)$", re.I)
+
+PUBLIC_BANNED_TRACKED_RE = re.compile(
+    r"(?:^|/)(?:agents\.md|claude\.md|gemini\.md|design\.md|handoff\.md|glossary\.md|check\.sh|implementation_plan\.md|task\.md|walkthrough\.md)$|"
+    r"(?:^|/)(?:\.agents|\.agent|\.ai-context|\.security-audit)(?:/|$)|"
+    r"(?:^|/)docs/(?:ship-checklist-|launch-kit-|bot-directive\.md)|"
+    r"(?:^|/)attached_assets/pasted-.*\.txt$",
+    re.I,
+)
+PUBLIC_HOST_PATH_RE = re.compile(
+    r"/(?:home|Users)/anhdhnguyen\b|[A-Za-z]:\\Users\\anhdh|\bonedragon-os\b|\bSHIP_PLAYBOOK_TEMPLATE\.md\b",
+    re.I,
+)
+PUBLIC_TEXT_EXEMPT = frozenset({
+    "scripts/release-gate.py",
+    ".github/workflows/repo-hygiene.yml",
+})
+KNOWN_PUBLIC_REPOS = frozenset({
+    "1dragon-xyz/max-subtitles",
+    "1dragon-xyz/ualo",
+    "1dragon-xyz/tomodorange",
+    "1dragon-xyz/astro-visit",
+    "1dragon-xyz/lito",
+    "1dragon-xyz/hoc-tu-vung-anki",
+    "1dragon-xyz/pawplanner",
+    "1dragon-xyz/flathub",
+    "1dragon-xyz/nixpkgs",
+})
+GH_REMOTE_RE = re.compile(
+    r"^(?:https?://github\.com/|ssh://git@github\.com(?::\d+)?/|git@github\.com:|git://github\.com/)([^/\s]+)/([^/\s]+?)(?:\.git)?/?$",
+    re.I,
 )
 
+
+def is_public_repo(repo: Path) -> bool:
+    """Detect whether repo maps to a known public GitHub repository."""
+    gh_repo = os.environ.get("GITHUB_REPOSITORY", "").strip().lower()
+    if gh_repo:
+        if gh_repo in KNOWN_PUBLIC_REPOS:
+            return True
+        if "/" in gh_repo and gh_repo.split("/", 1)[0] != "1dragon-xyz":
+            return True
+    if (repo / ".git").exists():
+        res = subprocess.run(
+            ["git", "-C", str(repo), "config", "--bool", "--get", "hooks.publicRepo"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode == 0 and res.stdout.strip().lower() == "true":
+            return True
+        rem = subprocess.run(
+            ["git", "-C", str(repo), "remote", "get-url", "origin"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if rem.returncode == 0:
+            m = GH_REMOTE_RE.match(rem.stdout.strip())
+            if m:
+                owner, name = m.group(1).lower(), m.group(2).lower()
+                if owner != "1dragon-xyz" or f"{owner}/{name}" in KNOWN_PUBLIC_REPOS:
+                    return True
+    return False
+
 TEXT_EXTS = frozenset({".js", ".mjs", ".cjs", ".ts", ".tsx", ".json", ".html", ".css", ".md", ".txt", ".py", ".sh"})
+BINARY_EXTS = frozenset({
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".svgz",
+    ".woff", ".woff2", ".ttf", ".otf", ".eot",
+    ".zip", ".gz", ".bz2", ".xz", ".tar", ".7z",
+    ".so", ".dll", ".dylib", ".exe", ".bin", ".wasm", ".pyc", ".pyo",
+    ".mp3", ".mp4", ".webm", ".wav", ".ogg", ".pdf",
+})
+BANNED_ZIP_SECRET_EXTS = frozenset({".pem", ".key", ".p12", ".pfx", ".jks"})
+MAX_ZIP_SCAN_BYTES = 2 * 1024 * 1024
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
+
+
+def _inspect_zip_artifact(
+    target_zip: Path,
+    manifest: dict[str, Any] | None,
+    *,
+    failures: list[str],
+    checks: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Inspect a packaged zip for reproducibility, banned markers/keys, manifest files, MV3 remote code, and secrets."""
+    if not target_zip.is_file():
+        failures.append(f"MISSING_ZIP:{target_zip}")
+        return None
+    sha = sha256_file(target_zip)
+    checks.setdefault("zip_path", str(target_zip))
+    checks.setdefault("zip_sha256", sha)
+    with zipfile.ZipFile(target_zip, "r") as zf:
+        infos = zf.infolist()
+        names = {zi.filename for zi in infos}
+        timestamps = {zi.date_time for zi in infos if not zi.is_dir()}
+        if len(timestamps) > 1:
+            failures.append(f"NON_REPRODUCIBLE_ZIP_MTIMES:{len(timestamps)}_distinct_timestamps")
+        for nm in sorted(names):
+            for marker in BANNED_ZIP_MARKERS:
+                if marker in nm:
+                    failures.append(f"BANNED_ZIP_ENTRY:{nm}")
+            if Path(nm).suffix.lower() in BANNED_ZIP_SECRET_EXTS:
+                failures.append(f"BANNED_ZIP_SECRET_FILE:{nm}")
+
+        effective_manifest = manifest
+        if effective_manifest is None and "manifest.json" in names:
+            try:
+                parsed = json.loads(zf.read("manifest.json").decode("utf-8"))
+                if isinstance(parsed, dict):
+                    effective_manifest = parsed
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                failures.append(f"INVALID_ZIP_MANIFEST:{target_zip.name}:{exc}")
+
+        if effective_manifest is not None:
+            # Verify manifest-referenced files exist inside zip
+            req_in_zip: set[str] = {"manifest.json"}
+            bg = effective_manifest.get("background") or {}
+            sw = bg.get("service_worker")
+            if sw:
+                req_in_zip.add(str(sw))
+            for bs in bg.get("scripts") or []:
+                req_in_zip.add(str(bs))
+            dp = (effective_manifest.get("action") or {}).get("default_popup")
+            if dp:
+                req_in_zip.add(str(dp))
+            for icon_map in (
+                effective_manifest.get("icons") or {},
+                (effective_manifest.get("action") or {}).get("default_icon") or {},
+            ):
+                if isinstance(icon_map, dict):
+                    req_in_zip.update(str(v) for v in icon_map.values())
+            for cs in effective_manifest.get("content_scripts") or []:
+                req_in_zip.update(str(v) for v in (cs.get("js") or []))
+                req_in_zip.update(str(v) for v in (cs.get("css") or []))
+            for rf in sorted(req_in_zip):
+                if rf not in names:
+                    failures.append(f"ZIP_MISSING_MANIFEST_FILE:{rf}")
+
+        # Remote-code & secret scan inside packaged text and extensionless files
+        for zi in infos:
+            if zi.is_dir() or zi.file_size > MAX_ZIP_SCAN_BYTES:
+                continue
+            ext = Path(zi.filename).suffix.lower()
+            if ext in BINARY_EXTS:
+                continue
+            raw_bytes = zf.read(zi.filename)
+            if b"\x00" in raw_bytes:
+                continue
+            content = raw_bytes.decode("utf-8", errors="replace")
+            if effective_manifest is not None and ext in (".js", ".mjs", ".cjs", ".html"):
+                for rname, rpat in REMOTE_CODE_PATTERNS:
+                    if rpat.search(content):
+                        failures.append(f"MV3_REMOTE_CODE:{rname}:{zi.filename}")
+            for sname, spat in SECRET_PATTERNS:
+                for m in spat.finditer(content):
+                    if not PLACEHOLDER_RE.search(m.group(0)):
+                        failures.append(f"ZIP_SECRET_LEAK:{sname}:{zi.filename}")
+    checks.setdefault("zip_files", len(names))
+    return {"path": str(target_zip), "sha256": sha, "files": len(names)}
 
 
 def sha256_file(path: Path) -> str:
@@ -179,28 +351,70 @@ def run_gate(
     archetype: str | None = None,
     tag: str | None = None,
     zip_path: Path | None = None,
+    public_mode: bool | None = None,
 ) -> dict[str, Any]:
     repo = repo.resolve()
     arch = archetype or detect_archetype(repo)
+    is_public = is_public_repo(repo) if public_mode is None else bool(public_mode)
     failures: list[str] = []
     warnings: list[str] = []
-    checks: dict[str, Any] = {"archetype": arch, "repo": str(repo)}
+    checks: dict[str, Any] = {"archetype": arch, "repo": str(repo), "public_mode": is_public}
 
-    # 1. Required docs
-    required_docs = ["DESIGN.md", "LICENSE", "README.md"]
+    # 1. Required docs (DESIGN.md stays private on public repos; checked locally when present)
+    required_docs = ["LICENSE", "README.md"] if is_public else ["DESIGN.md", "LICENSE", "README.md"]
     if arch == "chrome-ext":
         required_docs.extend(["PRIVACY.md", "CHROMEWEBSTORE.md"])
     for doc in required_docs:
         if not (repo / doc).is_file():
             failures.append(f"MISSING_DOC:{doc}")
 
-    # 2. Tracked forbidden files (git ls-files when inside a git repo)
+    # 2. Tracked forbidden files & tracked source secret / public-path scan
     if (repo / ".git").exists():
-        res = subprocess.run(["git", "-C", str(repo), "ls-files"], capture_output=True, text=True, check=False)
+        res = subprocess.run(
+            ["git", "-C", str(repo), "-c", "core.quotePath=false", "ls-files"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
         if res.returncode == 0:
-            for rel in res.stdout.splitlines():
-                if BANNED_TRACKED_RE.search(rel):
-                    failures.append(f"FORBIDDEN_TRACKED_FILE:{rel}")
+            tracked_files = [rel for rel in res.stdout.splitlines() if rel]
+        else:
+            tracked_files = []
+    else:
+        tracked_files = [
+            p.relative_to(repo).as_posix()
+            for p in sorted(repo.rglob("*"))
+            if p.is_file() and ".git" not in p.parts
+        ]
+    for rel in tracked_files:
+        norm_rel = rel.replace("\\", "/")
+        if BANNED_TRACKED_RE.search(norm_rel) and not ALLOWED_ENV_RE.search(norm_rel):
+            failures.append(f"FORBIDDEN_TRACKED_FILE:{norm_rel}")
+        if is_public and PUBLIC_BANNED_TRACKED_RE.search(norm_rel):
+            failures.append(f"PUBLIC_FORBIDDEN_TRACKED_FILE:{norm_rel}")
+        fp = repo / norm_rel
+        if not fp.is_file() or fp.is_symlink():
+            continue
+        if Path(norm_rel).suffix.lower() in BINARY_EXTS:
+            continue
+        try:
+            st = fp.stat()
+            if st.st_size > MAX_ZIP_SCAN_BYTES:
+                continue
+            raw_bytes = fp.read_bytes()
+        except OSError:
+            continue
+        if b"\x00" in raw_bytes:
+            continue
+        body = raw_bytes.decode("utf-8", errors="replace")
+        if norm_rel not in PUBLIC_TEXT_EXEMPT:
+            for sname, spat in SECRET_PATTERNS:
+                for m in spat.finditer(body):
+                    if not PLACEHOLDER_RE.search(m.group(0)):
+                        failures.append(f"REPO_SECRET_LEAK:{sname}:{norm_rel}")
+                        break
+            if is_public and PUBLIC_HOST_PATH_RE.search(body):
+                failures.append(f"PUBLIC_HOST_PATH_LEAK:{norm_rel}")
 
     # 3. Version & tag parity
     version = ""
@@ -330,53 +544,7 @@ def run_gate(
             if cands:
                 target_zip = cands[0]
         if target_zip is not None:
-            if not target_zip.is_file():
-                failures.append(f"MISSING_ZIP:{target_zip}")
-            else:
-                checks["zip_path"] = str(target_zip)
-                checks["zip_sha256"] = sha256_file(target_zip)
-                with zipfile.ZipFile(target_zip, "r") as zf:
-                    names = set(zf.namelist())
-                    timestamps = {zi.date_time for zi in zf.infolist()}
-                    if len(timestamps) > 1:
-                        failures.append(f"NON_REPRODUCIBLE_ZIP_MTIMES:{len(timestamps)}_distinct_timestamps")
-                    for nm in sorted(names):
-                        for marker in BANNED_ZIP_MARKERS:
-                            if marker in nm:
-                                failures.append(f"BANNED_ZIP_ENTRY:{nm}")
-                    # Verify manifest-referenced files exist inside zip
-                    req_in_zip: set[str] = {"manifest.json"}
-                    sw = (manifest.get("background") or {}).get("service_worker")
-                    if sw:
-                        req_in_zip.add(str(sw))
-                    dp = (manifest.get("action") or {}).get("default_popup")
-                    if dp:
-                        req_in_zip.add(str(dp))
-                    for icon_map in (manifest.get("icons") or {}, (manifest.get("action") or {}).get("default_icon") or {}):
-                        if isinstance(icon_map, dict):
-                            req_in_zip.update(str(v) for v in icon_map.values())
-                    for cs in manifest.get("content_scripts") or []:
-                        req_in_zip.update(str(v) for v in (cs.get("js") or []))
-                        req_in_zip.update(str(v) for v in (cs.get("css") or []))
-                    for rf in sorted(req_in_zip):
-                        if rf not in names:
-                            failures.append(f"ZIP_MISSING_MANIFEST_FILE:{rf}")
-
-                    # Remote-code & secret scan inside packaged files
-                    for zi in zf.infolist():
-                        ext = Path(zi.filename).suffix.lower()
-                        if ext not in TEXT_EXTS:
-                            continue
-                        content = zf.read(zi.filename).decode("utf-8", errors="replace")
-                        if ext in (".js", ".mjs", ".cjs", ".html"):
-                            for rname, rpat in REMOTE_CODE_PATTERNS:
-                                if rpat.search(content):
-                                    failures.append(f"MV3_REMOTE_CODE:{rname}:{zi.filename}")
-                        for sname, spat in SECRET_PATTERNS:
-                            for m in spat.finditer(content):
-                                if not PLACEHOLDER_RE.search(m.group(0)):
-                                    failures.append(f"ZIP_SECRET_LEAK:{sname}:{zi.filename}")
-                checks["zip_files"] = len(names)
+            _inspect_zip_artifact(target_zip, manifest, failures=failures, checks=checks)
     elif arch == "linux-desktop":
         for py in sorted(repo.glob("*/__init__.py")):
             m = re.search(r"""__version__\s*=\s*["']([^"']+)["']""", py.read_text(encoding="utf-8", errors="replace"))
@@ -389,6 +557,18 @@ def run_gate(
                 version = m.group(1)
         if not version:
             warnings.append("NO_VERSION_FOUND_IN_LINUX_DESKTOP")
+        desktop_zips: list[Path] = []
+        if zip_path is not None:
+            desktop_zips = [zip_path]
+        elif version and (repo / "dist").is_dir():
+            desktop_zips = sorted((repo / "dist").glob(f"*-v{version}.zip"))
+        if desktop_zips:
+            artifacts: list[dict[str, Any]] = []
+            for zp in desktop_zips:
+                info = _inspect_zip_artifact(zp, None, failures=failures, checks=checks)
+                if info is not None:
+                    artifacts.append(info)
+            checks["zip_artifacts"] = artifacts
     elif arch == "web-app":
         if pkg_data.get("name") == "temp_app":
             failures.append("SCAFFOLD_LEAK:package.json.name==temp_app")
@@ -443,10 +623,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--archetype", choices=("chrome-ext", "linux-desktop", "web-app"), default=None)
     ap.add_argument("--tag", default=None, help="Git release tag to verify against manifest/package version.")
     ap.add_argument("--zip", dest="zip_path", type=Path, default=None, help="Explicit archive path to audit.")
+    ap.add_argument("--public", dest="public_mode", action="store_true", default=None, help="Enforce strict public-repo hygiene rules.")
     ap.add_argument("--json", action="store_true", help="Emit JSON output.")
     args = ap.parse_args(argv)
 
-    res = run_gate(args.repo, archetype=args.archetype, tag=args.tag, zip_path=args.zip_path)
+    res = run_gate(
+        args.repo,
+        archetype=args.archetype,
+        tag=args.tag,
+        zip_path=args.zip_path,
+        public_mode=args.public_mode,
+    )
     if args.json:
         print(json.dumps(res, indent=2))
     else:
